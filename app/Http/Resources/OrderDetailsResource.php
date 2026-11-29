@@ -8,6 +8,8 @@ class OrderDetailsResource extends JsonResource
 {
     public function toArray($request)
     {
+        $category = $this->product ? $this->product->category : null;
+
         return [
             'id' => $this->id,
             'id_order' => $this->id_order,
@@ -20,6 +22,11 @@ class OrderDetailsResource extends JsonResource
             'price_final' => $this->price_final,
             'weight' => $this->weight !== null ? (float) $this->weight : null,
             'type_product' => $this->product->type_product,
+            // Categoría del producto (mismo formato que ProductResource:
+            // `category` = nombre, `id_category` = id). null si no tiene o fue
+            // borrada; esas líneas van al final del pedido.
+            'id_category' => $category ? (int) $category->id : null,
+            'category' => $category ? $category->name : null,
             'promotion' => $this->promotion_snapshot ? array_merge(
                 $this->promotion_snapshot,
                 [

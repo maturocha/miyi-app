@@ -25,6 +25,30 @@ class Order extends Model
     'delivery_cost' => 'float',
   ];
 
+  /**
+   * Relaciones para devolver las líneas de un pedido ordenadas por categoría y
+   * nombre (ver Order_details::scopeSortedByCategoryAndName) con producto y
+   * categoría precargados (sin N+1). Para usar en with()/load().
+   *
+   * @param array $productColumns columnas de products a cargar (id e id_category siempre)
+   */
+  public static function sortedDetailsRelations(array $productColumns = ['*']): array
+  {
+    $product = 'details.product';
+    if ($productColumns !== ['*']) {
+      $productColumns = array_values(array_unique(array_merge(['id', 'id_category'], $productColumns)));
+      $product .= ':' . implode(',', $productColumns);
+    }
+
+    return [
+      'details' => function ($query) {
+        $query->sortedByCategoryAndName();
+      },
+      $product,
+      'details.product.category:id,name',
+    ];
+  }
+
   public function details(): HasMany
   {
     return $this->hasMany(Order_details::class, 'id_order', 'id');

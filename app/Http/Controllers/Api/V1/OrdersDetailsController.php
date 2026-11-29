@@ -55,7 +55,7 @@ class OrdersDetailsController extends Controller
             $orderDetail->load('promotion:id,name,type');
         }
 
-        $orderDetail->loadMissing('product');
+        $orderDetail->loadMissing('product.category:id,name');
 
         return response()->json(new OrderDetailsResource($orderDetail), 201);
     }
@@ -75,7 +75,7 @@ class OrdersDetailsController extends Controller
             $orderDetail->load('promotion:id,name,type');
         }
 
-        $orderDetail->loadMissing('product');
+        $orderDetail->loadMissing('product.category:id,name');
 
         return response()->json(new OrderDetailsResource($orderDetail));
     }
@@ -108,7 +108,7 @@ class OrdersDetailsController extends Controller
             $detail->load('promotion:id,name,type');
         }
 
-        $detail->loadMissing('product');
+        $detail->loadMissing('product.category:id,name');
 
         return response()->json(new OrderDetailsResource($detail));
     }
@@ -156,21 +156,20 @@ class OrdersDetailsController extends Controller
      */
     protected function paginatedQuery(Request $request) : LengthAwarePaginator
     {
-        $orderDetails = Order_details::orderBy(
-            $this->sortColumn($request, [
-                'id' => 'order_details.id',
-                'id_order' => 'order_details.id_order',
-                'id_product' => 'order_details.id_product',
-                'quantity' => 'order_details.quantity',
-                'discount' => 'order_details.discount',
-                'weight' => 'order_details.weight',
-                'price_unit' => 'order_details.price_unit',
-                'price_final' => 'order_details.price_final',
-                'created_at' => 'order_details.created_at',
-                'updated_at' => 'order_details.updated_at',
-            ], 'created_at'),
-            $this->sortDirection($request, 'DESC')
-        )
+        $sortColumns = [
+            'id' => 'order_details.id',
+            'id_order' => 'order_details.id_order',
+            'id_product' => 'order_details.id_product',
+            'quantity' => 'order_details.quantity',
+            'discount' => 'order_details.discount',
+            'weight' => 'order_details.weight',
+            'price_unit' => 'order_details.price_unit',
+            'price_final' => 'order_details.price_final',
+            'created_at' => 'order_details.created_at',
+            'updated_at' => 'order_details.updated_at',
+        ];
+
+        $orderDetails = Order_details::query()
         ->when($request->has('search'), function ($query) use ($request) {
             $search = $request->input('search');
             return $query->whereHas('product', function ($q) use ($search) {
@@ -178,18 +177,30 @@ class OrdersDetailsController extends Controller
             });
         })
         ->when($request->has('id_order'), function ($query) use ($request) {
-            return $query->where('id_order', $request->id_order);
+            return $query->where('order_details.id_order', $request->id_order);
         })
         ->when($request->has('id_product'), function ($query) use ($request) {
-            return $query->where('id_product', $request->id_product);
+            return $query->where('order_details.id_product', $request->id_product);
         })
         ->when($request->has('promotion_id'), function ($query) use ($request) {
-            return $query->where('promotion_id', $request->promotion_id);
+            return $query->where('order_details.promotion_id', $request->promotion_id);
         })
         ->when($request->has('with_promotion') && $request->with_promotion == '1', function ($query) {
             return $query->with('promotion:id,name,type');
         })
-        ->with('product:id,name,code_miyi');
+        ->with(['product:id,name,code_miyi,id_category', 'product.category:id,name']);
+
+        // Líneas de un pedido sin orden explícito: mismo orden que el detalle
+        // del pedido (categoría, nombre, id). Con sortBy válido se respeta.
+        $sortBy = $request->input('sortBy');
+        if ($request->has('id_order') && !(is_string($sortBy) && isset($sortColumns[$sortBy]))) {
+            $orderDetails->sortedByCategoryAndName();
+        } else {
+            $orderDetails->orderBy(
+                $this->sortColumn($request, $sortColumns, 'order_details.created_at'),
+                $this->sortDirection($request, 'DESC')
+            );
+        }
 
         return $orderDetails->paginate($this->perPage($request, 40, 100));
     }

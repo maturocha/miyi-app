@@ -114,6 +114,43 @@ trait BuildsLedgerSchema
         $this->runMigration('2026_02_07_100001_create_delivery_orders_table.php', 'CreateDeliveryOrdersTable');
     }
 
+    /**
+     * Columnas y tablas que usan las líneas de pedido completas
+     * (OrderDetailsResource): categorías, producto con categoría/tipo,
+     * promociones y los campos de order_details que expone el resource.
+     */
+    protected function buildOrderLinesSchema(): void
+    {
+        Schema::create('categories', function (Blueprint $table) {
+            $table->increments('id');
+            $table->string('name');
+            $table->timestamps();
+            $table->softDeletes();
+        });
+
+        Schema::table('products', function (Blueprint $table) {
+            $table->unsignedInteger('id_category')->nullable();
+            $table->string('type_product')->nullable();
+            $table->string('code_miyi')->nullable();
+            $table->softDeletes();
+        });
+
+        Schema::create('promotions', function (Blueprint $table) {
+            $table->bigIncrements('id');
+            $table->string('name');
+            $table->string('type')->nullable();
+        });
+
+        Schema::table('order_details', function (Blueprint $table) {
+            $table->unsignedBigInteger('promotion_id')->nullable();
+            $table->text('promotion_snapshot')->nullable();
+            $table->decimal('quantity', 10, 2)->default(1);
+            $table->decimal('price_unit', 12, 2)->default(0);
+            $table->decimal('weight', 10, 3)->nullable();
+            $table->timestamps();
+        });
+    }
+
     private function runMigration(string $file, string $class): void
     {
         require_once database_path('migrations/'.$file);

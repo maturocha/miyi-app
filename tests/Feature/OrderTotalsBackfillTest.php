@@ -5,9 +5,7 @@ namespace Tests\Feature;
 use App\Models\Enums\AccountEntryValidationStatus;
 use App\Models\Order;
 use App\Models\User;
-use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
 use Tests\Concerns\BuildsLedgerSchema;
 use Tests\TestCase;
 
@@ -32,16 +30,9 @@ class OrderTotalsBackfillTest extends TestCase
         $this->buildDeliverySchema();
         $this->adminId = $this->createUser(1);
         $this->customerId = $this->createCustomer();
+        // El show carga details.product (SoftDeletes), su categoría y details.promotion.
+        $this->buildOrderLinesSchema();
         DB::table('products')->insert(['id' => 1, 'name' => 'Producto']);
-        // El show carga details.product (SoftDeletes) y details.promotion.
-        Schema::table('products', function (Blueprint $table) {
-            $table->softDeletes();
-        });
-        Schema::create('promotions', function (Blueprint $table) {
-            $table->bigIncrements('id');
-            $table->string('name');
-            $table->string('type')->nullable();
-        });
     }
 
     /**
