@@ -50,7 +50,8 @@ class OrdersController extends Controller
 
     public function show(Request $request, $id) : JsonResponse
     {
-        $order = Order::with([
+        // Líneas ordenadas por categoría y nombre, con producto y categoría.
+        $order = Order::with(array_merge(Order::sortedDetailsRelations(), [
             'user:id,name',
             // Las FK (id_neighborhood, id_zone) tienen que estar en el select
             // para que neighborhood/zone resuelvan.
@@ -58,11 +59,10 @@ class OrdersController extends Controller
             'customer.neighborhood:id,name,id_zone',
             'customer.neighborhood.zone:id,name',
             'details.promotion:id,name,type',
-            'details.product',
             // `delivery` del Resource (solo en show): repartos con su pivot y dueño.
             'deliveries:deliveries.id,deliveries.delivery_date,deliveries.status,deliveries.owner_user_id',
             'deliveries.owner:id,name',
-        ])->find($id);
+        ]))->find($id);
         
         if (!$order) {
             return response()->json(['data' => 'Resource not found'], 404);
@@ -376,13 +376,12 @@ class OrdersController extends Controller
     public function print(Order $order)
     {
         // Eager-load everything the view needs (avoid N+1 / lazy-loads)
-        $order->loadMissing([
+        $order->loadMissing(array_merge([
             'user:id,name',
             'customer:id,name,address,time_visit,cellphone,id_neighborhood,current_balance',
             'customer.neighborhood:id,name,id_zone',
             'customer.neighborhood.zone:id,name',
-            'details.product:id,name,type_product',
-        ]);
+        ], Order::sortedDetailsRelations(['name', 'type_product'])));
 
         $orderDate = Carbon::parse($order->date)->format('d/m/Y');
 

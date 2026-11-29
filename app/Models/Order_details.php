@@ -46,6 +46,32 @@ class Order_details extends Model
   }
 
   /**
+   * Orden de las líneas dentro de un pedido: categoría del producto (nombre),
+   * luego nombre del producto, desempate por id de línea (orden estable).
+   * Las líneas sin categoría (producto sin id_category o categoría borrada)
+   * van al final. Mismo criterio que los reportes de Order
+   * (getProductsByDate / getProductsByDelivery: categories.name, products.name),
+   * con LEFT JOIN para no perder líneas sin categoría.
+   *
+   * Se usa como constraint del eager load de `details`
+   * (ver Order::sortedDetailsRelations) y en el listado de /details?id_order=.
+   */
+  public function scopeSortedByCategoryAndName($query)
+  {
+      return $query
+          ->leftJoin('products as sort_products', 'sort_products.id', '=', 'order_details.id_product')
+          ->leftJoin('categories as sort_categories', function ($join) {
+              $join->on('sort_categories.id', '=', 'sort_products.id_category')
+                   ->whereNull('sort_categories.deleted_at');
+          })
+          ->select('order_details.*')
+          ->orderByRaw('CASE WHEN sort_categories.id IS NULL THEN 1 ELSE 0 END')
+          ->orderBy('sort_categories.name')
+          ->orderBy('sort_products.name')
+          ->orderBy('order_details.id');
+  }
+
+  /**
    * Get the product relationship.
    *
    * @return \Illuminate\Database\Eloquent\Relations\BelongsTo

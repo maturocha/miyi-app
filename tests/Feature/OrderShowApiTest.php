@@ -32,6 +32,7 @@ class OrderShowApiTest extends TestCase
         parent::setUp();
         $this->buildLedgerSchema();
         $this->buildDeliverySchema();
+        $this->buildOrderLinesSchema();
 
         $this->adminId = $this->createUser(1);
 
