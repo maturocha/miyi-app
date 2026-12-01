@@ -21,6 +21,17 @@ class Product extends Model
   protected $dates = ['deleted_at'];
   protected $hidden = ['created_at', 'updated_at'];
 
+  /**
+   * Contexto del próximo cambio de precio, lo setea ProductPriceService antes de
+   * guardar y lo lee ProductObserver para escribir product_prices
+   * (['source' => ..., 'id_user' => ..., 'id_stock_detail' => ...]). No es una
+   * columna: es una propiedad PHP, Eloquent no la persiste. Sin contexto, el
+   * observer asume manual_edit con el usuario autenticado.
+   *
+   * @var array|null
+   */
+  public $priceChangeContext = null;
+
   public function getRecordTitle()
   {
       return $this->name;
@@ -260,15 +271,20 @@ class Product extends Model
     return ['items' => $items, 'total' => $this->orderMovingTotal()];
   }
 
-  public function historyPrices() {
-    return self::join('stock_details','products.id','=','stock_details.id_product')
-                ->join('stocks','stock_details.id_stock','=','stocks.id')
-                ->where('products.id', '=', $this->id)
-                ->where('stock_details.price_purchase', '>', 0)
-                ->select('stocks.created_at as date', 'stock_details.price_purchase as price')
-                ->orderBy('stocks.created_at', 'DESC')
-                ->get();
+  /**
+   * Historial de precios (product_prices), más reciente primero.
+   */
+  public function prices()
+  {
+    return $this->hasMany(ProductPrice::class, 'id_product');
+  }
 
+  public function priceHistoryQuery()
+  {
+    return $this->prices()
+                ->with('user:id,name')
+                ->orderBy('valid_from', 'DESC')
+                ->orderBy('id', 'DESC');
   }
 
   /**

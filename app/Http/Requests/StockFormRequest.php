@@ -24,6 +24,9 @@ class StockFormRequest extends FormRequest
         if ($this->get('type') === 'in') {
             $rules['items.*.id_provider'] = 'required|integer|exists:providers,id';
             $rules['items.*.price_purchase'] = 'required|numeric|min:0';
+            // Opcional, default true: si el costo de la línea pasa a ser el costo
+            // base del producto (y se recalculan sus precios de venta).
+            $rules['items.*.update_base_price'] = 'sometimes|nullable|boolean';
         }
 
         return $rules;
@@ -46,6 +49,7 @@ class StockFormRequest extends FormRequest
             'items.*.id_provider.exists' => 'El proveedor no existe.',
             'items.*.price_purchase.numeric' => 'El precio de compra debe ser un número.',
             'items.*.price_purchase.min' => 'El precio de compra debe ser mayor o igual a 0.',
+            'items.*.update_base_price.boolean' => 'update_base_price debe ser verdadero o falso.',
         ];
     }
 } 

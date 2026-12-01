@@ -50,11 +50,11 @@ En `GET /products/{product}` (y en la respuesta de `PUT`), solo para admin (1) y
 
 | Clave | Fuente | Límite |
 |---|---|---|
-| `history_prices` | `Product::historyPrices()`: `stock_details.price_purchase > 0` con `stocks.created_at` | **Sin límite** |
+| `history_prices` (+ `history_prices_total`) | `product_prices`, orden `valid_from DESC, id DESC` | 20 |
 | `history_stock` | `{ data: stockMoving(5), total: stockMovingTotal() }` | 5 |
 | `history_sales` | `{ data: orderMoving(5), total: orderMovingTotal() }` | 5 |
 
-`history_prices` es el historial de **costos de ingreso**, no de precios de venta (que no se historizan).
+`history_prices` es el historial de **cambios de precio** (costo base, porcentajes y precios de venta). Forma de cada fila y endpoint paginado en [precios.md](precios.md#historial-de-precios).
 
 ## Exporte Excel
 

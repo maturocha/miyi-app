@@ -2,11 +2,11 @@
 
 Cómo se calculan `price_unit` (mayorista) y `price_min` (minorista), cuándo se recalculan y cómo se usan en las líneas de pedido.
 
-Última revisión: 2026-09-27 (basado en el código actual)
+Última revisión: 2026-12-01 (basado en el código actual)
 
 ## Fórmula
 
-Único lugar donde se calculan: `ProductFormRequest::prepareForValidation` (`app/Http/Requests/ProductFormRequest.php:14-29`).
+Único lugar donde se calculan y se escriben: `App\Services\ProductPriceService` (`salePrices()`). `ProductFormRequest::prepareForValidation` lo usa para completar `price_unit`/`price_min` antes de validar, y `saveProduct()` los vuelve a calcular al guardar.
 
 ```
 price_unit = price_purchase + price_purchase * percentage_may / 100    // mayorista
@@ -16,6 +16,7 @@ price_min  = price_purchase + price_purchase * percentage_min / 100    // minori
 - Se formatea con `number_format(x, 2, '.', '')` → redondeo a 2 decimales (half-up de PHP).
 - Se ejecuta solo si llegan los tres (`price_purchase`, `percentage_may`, `percentage_min`) no nulos. Como los tres son `required`, en la práctica siempre se recalcula y **los `price_unit`/`price_min` que mande el frontend se ignoran**.
 - Los porcentajes son **recargo sobre costo** (markup), no margen sobre precio de venta. Máximo 100 % por validación.
+- ⚠️ `products.percentage_may/min` son `DOUBLE(4,2)` en la base: 100 se guarda como 99.99 (con `strict=false`, sin error). El precio de venta y el historial sí usan 100.
 
 ### Ejemplos
 
@@ -33,11 +34,32 @@ Un margen de venta del 60 % sobre precio (costo 400, venta 1000 = recargo 150 %)
 |---|---|
 | `POST /products` | Sí |
 | `PUT/PATCH /products/{id}` | Sí (con los valores enviados; el request exige todos los campos) |
-| Ingreso de stock con nuevo `price_purchase` (`POST /stock`, `type=in`) | **No** desde el código. Se guarda en `stock_details.price_purchase` y aparece en `history_prices`, pero no toca `products.price_purchase` ni los precios de venta. ⚠️ A confirmar si el trigger de DB de stock también actualiza el costo. |
+| Ingreso de stock (`POST /stock`, `type=in`) | Por línea, si `update_base_price` (default `true`) y costo > 0: el costo de la línea pasa a ser el costo base y se recalculan los precios con los porcentajes actuales (`StockEntryService` → `ProductPriceService::applyPurchaseCost`). Con `update_base_price=false` solo queda el costo real en `stock_details.price_purchase`. Antes lo hacía el trigger `tr_update_purchase_price_af_stock` (borrado en `2026_12_01_100002`). |
 | Cambio de promociones | No. Las promociones actúan como `discount` de la línea, no sobre el precio del producto. |
 | Job/command programado | No existe. |
 
-No se guarda historial de precios de venta. El único "historial de precios" es el de costos de ingreso (`Product::historyPrices()`, ver [historial-y-exportes.md](historial-y-exportes.md)).
+## Historial de precios
+
+Tabla `product_prices`: una fila por cada cambio de costo base, porcentajes o precios de venta. La escribe `ProductObserver` (`created`, y `updated` si cambió alguno de esos campos por valor numérico), con `source`:
+
+| `source` | Cuándo | `id_user` | `id_stock_detail` |
+|---|---|---|---|
+| `manual_edit` | Alta/edición del producto | usuario autenticado | `null` |
+| `stock_in` | Ingreso con `update_base_price` y costo > 0 | quien cargó el stock | línea de stock |
+| `backfill` | Migración `2026_12_01_100003` | quien cargó el stock / `null` | línea / `null` (estado actual) |
+
+Las filas `backfill` de ingresos tienen `is_approximate = true`: el costo es real pero los precios de venta se calcularon con los porcentajes vigentes al hacer el backfill.
+
+Lectura: `history_prices` en `GET /products/{id}` (últimos 20 + `history_prices_total`) y `GET /products/{id}/price-history?page=&per_page=` (default 20, máx. 100; solo admin/administracion; `{ data, meta: {current_page, last_page, per_page, total} }`). Cada fila:
+
+```json
+{ "id": 1, "price_purchase": 1100.0, "percentage_min": 45.0, "percentage_may": 20.0,
+  "price_min": 1595.0, "price_unit": 1320.0, "valid_from": "2026-12-01 10:00:00",
+  "source": "stock_in", "is_approximate": false, "user": { "id": 3, "name": "Ana" },
+  "id_stock_detail": 43418, "date": "2026-12-01 10:00:00", "price": 1100.0 }
+```
+
+`date` y `price` son alias de `valid_from` y `price_purchase` (formato anterior de `history_prices`).
 
 ## Uso en líneas de pedido
 

@@ -151,7 +151,101 @@ trait BuildsLedgerSchema
         });
     }
 
-    private function runMigration(string $file, string $class): void
+    /**
+     * Catálogo con precios, movimientos de stock e historial de precios
+     * (product_prices con sus migraciones reales). Requiere buildLedgerSchema()
+     * y buildOrderLinesSchema(). Columnas de products/stock_details como en
+     * producción (sin triggers: SQLite no tiene los de MariaDB).
+     */
+    protected function buildStockSchema(): void
+    {
+        Schema::create('roles', function (Blueprint $table) {
+            $table->increments('id');
+            $table->string('name');
+            $table->string('key')->nullable();
+            $table->timestamps();
+        });
+        DB::table('roles')->insert([
+            ['id' => 1, 'name' => 'Admin', 'key' => 'admin'],
+            ['id' => 2, 'name' => 'Repartidor', 'key' => 'delivery'],
+            ['id' => 4, 'name' => 'Administración', 'key' => 'administracion'],
+        ]);
+
+        Schema::table('products', function (Blueprint $table) {
+            $table->string('barcode')->nullable();
+            $table->string('description')->nullable();
+            $table->double('price_unit', 8, 2)->default(0);
+            $table->decimal('interval_quantity', 4, 2)->default(1);
+            $table->integer('stock')->default(0);
+            $table->boolean('own_product')->default(true);
+            $table->boolean('no_stock')->default(false);
+            $table->double('price_purchase', 8, 2)->default(0);
+            $table->double('percentage_may', 4, 2)->nullable();
+            $table->double('percentage_min', 4, 2)->nullable();
+            $table->double('price_min', 8, 2)->default(0);
+            $table->double('bulto')->default(1);
+            $table->boolean('show_store')->default(true);
+            $table->integer('min_stock')->default(10);
+            $table->timestamps();
+        });
+
+        Schema::table('promotions', function (Blueprint $table) {
+            $table->text('params')->nullable();
+            $table->integer('priority')->default(0);
+            $table->boolean('exclusive')->default(false);
+            $table->boolean('is_active')->default(true);
+            $table->date('starts_at')->nullable();
+            $table->date('ends_at')->nullable();
+        });
+
+        Schema::create('promotion_products', function (Blueprint $table) {
+            $table->increments('id');
+            $table->unsignedBigInteger('promotion_id');
+            $table->unsignedInteger('product_id');
+        });
+
+        Schema::create('images', function (Blueprint $table) {
+            $table->increments('id');
+            $table->unsignedInteger('id_product');
+            $table->string('path');
+            $table->timestamps();
+        });
+
+        Schema::create('providers', function (Blueprint $table) {
+            $table->increments('id');
+            $table->string('fullname');
+            $table->timestamps();
+            $table->softDeletes();
+        });
+
+        Schema::create('stocks', function (Blueprint $table) {
+            $table->increments('id');
+            $table->date('date');
+            $table->unsignedInteger('id_user');
+            $table->string('type');
+            $table->text('notes')->nullable();
+            $table->timestamps();
+        });
+
+        Schema::create('stock_details', function (Blueprint $table) {
+            $table->increments('id');
+            $table->unsignedInteger('id_stock');
+            $table->unsignedInteger('id_product');
+            $table->integer('quantity');
+            $table->timestamps();
+            $table->double('price_purchase', 8, 2)->nullable();
+            $table->date('due_date')->nullable();
+            $table->string('bulto_reference')->nullable();
+            $table->unsignedInteger('id_provider')->nullable();
+        });
+
+        $this->runMigration('2026_12_01_100000_create_product_prices_table.php', 'CreateProductPricesTable');
+        $this->runMigration('2026_12_01_100001_add_update_base_price_to_stock_details_table.php', 'AddUpdateBasePriceToStockDetailsTable');
+        // No-op en SQLite (el trigger solo existe en MariaDB); se corre para que no falle.
+        $this->runMigration('2026_12_01_100002_drop_tr_update_purchase_price_af_stock_trigger.php', 'DropTrUpdatePurchasePriceAfStockTrigger');
+    }
+
+    protected function runMigration(string $file, string $class): void
     {
         require_once database_path('migrations/'.$file);
         (new $class())->up();

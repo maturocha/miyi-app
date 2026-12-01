@@ -82,7 +82,7 @@ Cómo decide "show" vs "index" (`:19-22`): es "show" si el nombre de ruta contie
 
 - `PUT /products/{product}` cuenta como "show": la respuesta del update trae los historiales.
 - `POST /products` cuenta como "index".
-- `history_prices` no tiene límite (todas las entradas con `price_purchase > 0`).
+- `history_prices`: últimos 20 cambios de precio (`product_prices`) + `history_prices_total`; el resto en `GET /products/{id}/price-history` (ver [precios.md](precios.md#historial-de-precios)).
 
 Nota: la ocultación de costo es solo en la respuesta. Cualquier rol puede **escribir** `price_purchase` y los porcentajes vía `PUT`.
 

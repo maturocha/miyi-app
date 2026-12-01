@@ -108,6 +108,7 @@ Route::namespace('Api')->name('api.')->group(function () {
                 Route::resource('products', 'ProductsController');
                 Route::get('products/{id}/sales-history', 'ProductsController@salesHistory');
                 Route::get('products/{id}/stock-history', 'ProductsController@stockHistory');
+                Route::get('products/{id}/price-history', 'ProductsController@priceHistory');
 
                 Route::resource('promotions', 'PromotionController');
 
