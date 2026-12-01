@@ -7,6 +7,7 @@ use App\Http\Resources\PromotionResource;
 
 class ProductResource extends JsonResource
 {
+    const HISTORY_PRICES_LIMIT = 20;
 
     public function toArray($request)
     {
@@ -62,7 +63,12 @@ class ProductResource extends JsonResource
         // Información adicional solo para vista individual (show)
         if ($isShow && $isAdminOrContable) {
             $data = array_merge($data, [
-                'history_prices'  => $this->historyPrices(),
+                // Últimos HISTORY_PRICES_LIMIT cambios de precio; el resto en
+                // GET /products/{id}/price-history.
+                'history_prices'  => ProductPriceResource::collection(
+                    $this->priceHistoryQuery()->take(self::HISTORY_PRICES_LIMIT)->get()
+                )->resolve(),
+                'history_prices_total' => $this->prices()->count(),
                 'history_stock'   => [
                     'data' => $this->stockMoving(5),
                     'total' => $this->stockMovingTotal(),
