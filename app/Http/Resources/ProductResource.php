@@ -22,6 +22,12 @@ class ProductResource extends JsonResource
         $isShow = $routeName && (str_contains($routeName, 'show') || $route->hasParameter('product'));
         $isIndex = $routeName && (str_contains($routeName, 'index') || (!$isShow && $routeName !== ''));
 
+        // Costo base: admin siempre; administracion solo en el detalle
+        // GET /products/{id} (acción show), que usa la carga de stock. No se
+        // abre en listado, store/update ni otros endpoints.
+        $isShowAction = $route && $route->getActionMethod() === 'show';
+        $canSeePurchasePrice = $isAdmin || ($isContable && $isShowAction);
+
         $data = [
             'id'                => $this->id,
             'barcode'           => $this->barcode,
@@ -58,6 +64,8 @@ class ProductResource extends JsonResource
                 'percentage_min' => $this->percentage_min,
                 'show_store'     => (bool) $this->show_store,
             ]);
+        } elseif ($canSeePurchasePrice) {
+            $data['price_purchase'] = $this->price_purchase;
         }
 
         // Información adicional solo para vista individual (show)
