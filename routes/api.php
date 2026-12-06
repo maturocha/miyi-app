@@ -118,6 +118,9 @@ Route::namespace('Api')->name('api.')->group(function () {
                 Route::get('finance/dashboard', 'FinanceDashboardController@index');
                 Route::get('finance/dashboard/products', 'FinanceDashboardController@products');
 
+                // Rentabilidad por producto (costo por línea): admin y administración.
+                Route::get('reports/profitability', 'ReportsController@profitability');
+
                 // Página de Inicio (#56): resumen agregado por rol, una sola request.
                 Route::get('home', 'HomeController@index');
 

@@ -245,6 +245,17 @@ trait BuildsLedgerSchema
         $this->runMigration('2026_12_01_100002_drop_tr_update_purchase_price_af_stock_trigger.php', 'DropTrUpdatePurchasePriceAfStockTrigger');
     }
 
+    /**
+     * Costo por línea (rentabilidad): orders.status y order_details.cost_unit
+     * con sus migraciones reales. Requiere buildLedgerSchema(),
+     * buildOrderLinesSchema() y buildStockSchema().
+     */
+    protected function buildOrderCostSchema(): void
+    {
+        $this->runMigration('2026_02_07_100002_add_status_to_orders_table.php', 'AddStatusToOrdersTable');
+        $this->runMigration('2026_12_06_100000_add_cost_unit_to_order_details_table.php', 'AddCostUnitToOrderDetailsTable');
+    }
+
     protected function runMigration(string $file, string $class): void
     {
         require_once database_path('migrations/'.$file);

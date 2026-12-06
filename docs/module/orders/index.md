@@ -11,6 +11,7 @@ Un pedido es la venta a un cliente: cabecera (cliente, fecha, descuento general,
 | [ciclo-de-vida.md](ciclo-de-vida.md) | Estados del pedido, qué los cambia (manual y automático) |
 | [alta-y-edicion.md](alta-y-edicion.md) | Cómo se arma un pedido, líneas, validación de cantidades, cálculo de totales |
 | [reglas-con-reparto.md](reglas-con-reparto.md) | Cuándo se puede editar o borrar según la entrega y el reparto, y cómo se ajusta la cuenta corriente |
+| [rentabilidad.md](rentabilidad.md) | Costo por línea (`cost_unit`), su backfill y el reporte `GET /reports/profitability` |
 
 Precios y promociones de las líneas: ver [Productos](../productos/index.md).
 
@@ -26,7 +27,7 @@ orders (cabecera)
 | Tabla | Columnas clave |
 |---|---|
 | `orders` | `id_customer`, `id_user` (quién lo cargó), `date`, `status`, `total_bruto`, `discount` (% general), `delivery_cost`, `total`, `payment_method`, `notes`, `print_status` |
-| `order_details` | `id_order`, `id_product`, `quantity`, `weight` (productos por peso), `price_unit`, `discount` (% de línea), `price_final`, `promotion_id`, `promotion_snapshot` |
+| `order_details` | `id_order`, `id_product`, `quantity`, `weight` (productos por peso), `price_unit`, `discount` (% de línea), `price_final`, `cost_unit` (costo unitario al crear/editar, oculto en el JSON), `promotion_id`, `promotion_snapshot` |
 
 `orders` no tiene soft delete: borrar es físico (con cascada a `delivery_orders`).
 
@@ -37,7 +38,8 @@ orders (cabecera)
 | `app/Http/Controllers/Api/V1/OrdersController.php` | Cabecera: alta, edición, estados, borrado, listado, impresión PDF |
 | `app/Http/Controllers/Api/V1/OrdersDetailsController.php` | Líneas: alta, edición, baja |
 | `app/Models/Order.php` | Totales (`recalculateTotals`), reglas de bloqueo (`lockForEdit`, `isLockedByClosedDelivery`, `wasDelivered`), sync del cargo (`syncPendingCharge`) |
-| `app/Models/Order_details.php` | `calculateFinalPrice` |
+| `app/Models/Order_details.php` | `calculateFinalPrice`, snapshot de `cost_unit` (`snapshotCost`) |
+| `app/Http/Controllers/Api/V1/ReportsController.php`, `app/Services/ProfitabilityReportService.php` | Reporte de rentabilidad |
 | `app/Http/Requests/OrderUpdateRequest.php` | Validación de cabecera |
 | `app/Http/Requests/OrderDetailsStoreRequest.php`, `OrderDetailsUpdateRequest.php` | Validación de líneas y aplicación de promociones |
 | `app/Support/OrderDetailQuantityValidator.php` | Stock e intervalo de venta |
@@ -60,6 +62,7 @@ Todos bajo `/api/v1`, con `auth:api`.
 | POST | `/details` | Agregar línea | Todos (salvo bloqueado) |
 | PUT | `/details/{id}` | Editar línea | Todos (salvo bloqueado) |
 | DELETE | `/details/{id}` | Quitar línea | Todos (salvo bloqueado) |
+| GET | `/reports/profitability?from=&to=` | Rentabilidad por producto ([rentabilidad.md](rentabilidad.md)) | admin, administración |
 
 "Bloqueado" = entregado en un reparto cerrado. Ver [reglas-con-reparto.md](reglas-con-reparto.md).
 
