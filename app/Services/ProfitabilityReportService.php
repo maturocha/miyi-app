@@ -24,10 +24,18 @@ use Illuminate\Support\Facades\DB;
  */
 class ProfitabilityReportService
 {
+    /**
+     * Ingreso de una línea (SQL). Lo usan este reporte y la tab Productos de
+     * finanzas (FinanceDashboardService): no duplicar la fórmula en otro lado.
+     * price_final ya trae el descuento de la línea; solo se aplica el general
+     * del pedido.
+     */
+    public const REVENUE_SQL = 'od.price_final * (1 - COALESCE(o.discount, 0) / 100.0)';
+
     public function report(array $filters): array
     {
         $quantity = "CASE WHEN p.type_product = 'w' AND od.weight > 0 THEN od.weight ELSE od.quantity END";
-        $revenue = 'od.price_final * (1 - COALESCE(o.discount, 0) / 100.0)';
+        $revenue = self::REVENUE_SQL;
 
         $rows = $this->baseQuery($filters)
             ->leftJoin('categories as cat', function ($join) {
