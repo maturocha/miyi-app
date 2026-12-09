@@ -112,6 +112,7 @@ trait BuildsLedgerSchema
 
         $this->runMigration('2026_02_07_100000_create_deliveries_table.php', 'CreateDeliveriesTable');
         $this->runMigration('2026_02_07_100001_create_delivery_orders_table.php', 'CreateDeliveryOrdersTable');
+        $this->runMigration('2026_02_23_100003_create_delivery_order_payments_table.php', 'CreateDeliveryOrderPaymentsTable');
     }
 
     /**

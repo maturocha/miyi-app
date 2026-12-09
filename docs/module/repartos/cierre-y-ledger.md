@@ -73,6 +73,12 @@ neto    = cobrado − expenses_amount
 
 Un pedido puede estar en dos repartos si en uno quedó `failed`. El cargo lo genera el reparto donde quedó `delivered`. El `failed` no genera deuda ni bloquea.
 
+### Cierre por migración del reparto 3 (sin ledger)
+
+`2026_12_09_100000_close_delivery_3_status_only` cambia solo `deliveries.status` de `finished` a `closed` para el reparto id 3, con `DB::table` (sin observers): no crea cargos ni cobros, no mueve saldos, no toca pedidos ni stock. Solo cierra si el reparto está `finished`, tiene `delivery_date` 2026-02-23 y todos sus pedidos `delivered`; si no, no hace nada y deja un warning en log y consola.
+
+Corre con el `php artisan migrate` del deploy; para correrla sola, `php artisan migrate --path=database/migrations/2026_12_09_100000_close_delivery_3_status_only.php`. `down()` vuelve a `finished` solo si está `closed`, y no deshace un cierre hecho por la app en el medio.
+
 ## Troubleshooting
 
 ### Reparto #129 (histórico, junio 2026)
