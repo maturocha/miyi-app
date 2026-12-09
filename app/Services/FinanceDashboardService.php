@@ -12,6 +12,12 @@ class FinanceDashboardService
     /** Nombre de categoría para líneas de productos sin categoría (o categoría borrada). */
     private const SIN_CATEGORIA = 'Sin categoria';
 
+    /**
+     * Estados de pedido que no cuentan como venta en los KPIs de finanzas
+     * (decisión del dueño). Los demás estados sí cuentan.
+     */
+    private const ESTADOS_SIN_VENTA = [OrderStatus::CANCELLED, OrderStatus::FAILED];
+
     public function dashboard(array $filters): array
     {
         $dateFrom = $filters['date_from'];
@@ -44,7 +50,7 @@ class FinanceDashboardService
 
     private function topCustomers(string $dateFrom, string $dateTo, array $filters, int $limit = 10): array
     {
-        $rows = $this->ordersQuery($dateFrom, $dateTo, $filters)
+        $rows = $this->sinPedidosNoVendidos($this->ordersQuery($dateFrom, $dateTo, $filters))
             ->select([
                 'c.id as customer_id',
                 'c.name as customer_name',
@@ -146,7 +152,7 @@ class FinanceDashboardService
 
     private function computeAggregates(array $filters, string $dateFrom, string $dateTo, $collectedByZone): array
     {
-        $sold = $this->ordersQuery($dateFrom, $dateTo, $filters)
+        $sold = $this->sinPedidosNoVendidos($this->ordersQuery($dateFrom, $dateTo, $filters))
             ->select([
                 DB::raw('COUNT(DISTINCT o.id) as orders_count'),
                 DB::raw('COALESCE(SUM(o.total), 0) as sold_total'),
@@ -181,7 +187,7 @@ class FinanceDashboardService
 
     private function buildSeries(array $filters, string $dateFrom, string $dateTo): array
     {
-        $soldByDay = $this->ordersQuery($dateFrom, $dateTo, $filters)
+        $soldByDay = $this->sinPedidosNoVendidos($this->ordersQuery($dateFrom, $dateTo, $filters))
             ->select([
                 DB::raw("DATE(o.date) as day"),
                 DB::raw('COALESCE(SUM(o.total), 0) as sold'),
@@ -221,7 +227,7 @@ class FinanceDashboardService
 
     private function breakdownByZone(string $dateFrom, string $dateTo, array $filters, $collected): array
     {
-        $sold = $this->ordersQuery($dateFrom, $dateTo, $filters)
+        $sold = $this->sinPedidosNoVendidos($this->ordersQuery($dateFrom, $dateTo, $filters))
             ->select([
                 'z.id as zone_id',
                 'z.name as zone_name',
@@ -304,7 +310,7 @@ class FinanceDashboardService
             $q->where('o.id_customer', (int) $filters['customer_id']);
         }
 
-        $soldRows = $q
+        $soldRows = $this->sinPedidosNoVendidos($q)
             ->select([
                 'z.id as zone_id',
                 'z.name as zone_name',
@@ -373,6 +379,18 @@ class FinanceDashboardService
         }
 
         return $q;
+    }
+
+    /**
+     * Deja afuera los pedidos cancelados o fallidos de un query que suma
+     * orders.total (ventas). Solo toca ventas: las cobranzas (account_entries)
+     * no dependen del estado del pedido. NULL cuenta como venta.
+     */
+    private function sinPedidosNoVendidos($q)
+    {
+        return $q->where(function ($w) {
+            $w->whereNull('o.status')->orWhereNotIn('o.status', self::ESTADOS_SIN_VENTA);
+        });
     }
 
     private function expensesTotal(string $dateFrom, string $dateTo, array $filters): float
@@ -700,7 +718,7 @@ class FinanceDashboardService
             $q->where('o.id_customer', (int) $filters['customer_id']);
         }
 
-        return $q
+        return $this->sinPedidosNoVendidos($q)
             ->select([
                 'z.id as zone_id',
                 'z.name as zone',
