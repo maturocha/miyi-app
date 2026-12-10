@@ -30,7 +30,7 @@ class OrderUpdateRequest extends FormRequest
             'notes' => 'nullable|string|max:1000',
             'delivery_cost' => 'nullable|numeric|min:0|max:999999.99',
             'discount' => 'nullable|numeric|min:0|max:100',
-            'date' => 'nullable|date',
+            'date' => 'nullable|date_format:Y-m-d',
         ];
     }
 
@@ -101,7 +101,12 @@ class OrderUpdateRequest extends FormRequest
     public function validated($key = null, $default = null)
     {
         $validated = parent::validated($key, $default);
-        
+
+        // `date` es NOT NULL: un null explícito no debe pisar la fecha guardada.
+        if (is_array($validated) && array_key_exists('date', $validated) && $validated['date'] === null) {
+            unset($validated['date']);
+        }
+
         // Calcular el total basado en los detalles de la orden
         if ($this->route('order')) {
             $order = $this->route('order');
