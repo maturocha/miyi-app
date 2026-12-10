@@ -20,7 +20,7 @@ Nadie en `app/`. No hay observers de `Stock`/`Stock_details`/`Order_details`, ni
 
 - Si reacciona a `stock_details` (ingresos/egresos) y/o a `order_details` (ventas).
 - Si revierte al editar/borrar una línea de pedido o al cancelar un pedido.
-- ~~Si también actualiza `products.price_purchase`~~: lo hacía otro trigger, `tr_update_purchase_price_af_stock`, borrado en `2026_12_01_100002`; esa lógica ahora vive en `StockEntryService`/`ProductPriceService`. `tr_update_stock` (cantidad) sigue vivo.
+- ~~Si también actualiza `products.price_purchase`~~: lo hacía otro trigger, `tr_update_purchase_price_af_stock`, borrado en `2026_12_01_100002`; esa lógica ahora vive en `StockEntryService`/`ProductService`. `tr_update_stock` (cantidad) sigue vivo.
 
 Verificación sugerida: `SHOW TRIGGERS;` y `SHOW CREATE TABLE products;` en producción.
 

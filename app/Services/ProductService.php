@@ -7,14 +7,17 @@ use App\Models\Product;
 use App\Models\Stock_details;
 
 /**
- * Único lugar que cambia el costo base (products.price_purchase) y los precios
- * de venta (price_unit mayorista, price_min minorista) de un producto.
+ * Servicio de escritura de productos. Centraliza cómo se guarda un producto
+ * (saveProduct) y sus precios: el cálculo de los precios de venta
+ * (price_unit mayorista, price_min minorista) a partir del costo base
+ * (products.price_purchase) y el cambio de costo por ingreso de stock
+ * (applyPurchaseCost). Es una de sus responsabilidades, no la única.
  *
  * El historial (product_prices) lo escribe ProductObserver al guardar; este
  * servicio le pasa el contexto (origen, usuario, línea de stock) en
  * Product::$priceChangeContext.
  */
-class ProductPriceService
+class ProductService
 {
     /**
      * Precios de venta = costo + costo * % / 100, redondeados a 2 decimales

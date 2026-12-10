@@ -11,7 +11,7 @@ use Illuminate\Support\Facades\Auth;
  * Escribe una fila en product_prices cada vez que se crea un producto o cambian
  * su costo base, sus porcentajes o sus precios de venta.
  *
- * El origen viene de Product::$priceChangeContext (lo setea ProductPriceService);
+ * El origen viene de Product::$priceChangeContext (lo setea ProductService);
  * sin contexto se asume manual_edit con el usuario autenticado.
  */
 class ProductObserver

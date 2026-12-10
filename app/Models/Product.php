@@ -22,7 +22,7 @@ class Product extends Model
   protected $hidden = ['created_at', 'updated_at'];
 
   /**
-   * Contexto del próximo cambio de precio, lo setea ProductPriceService antes de
+   * Contexto del próximo cambio de precio, lo setea ProductService antes de
    * guardar y lo lee ProductObserver para escribir product_prices
    * (['source' => ..., 'id_user' => ..., 'id_stock_detail' => ...]). No es una
    * columna: es una propiedad PHP, Eloquent no la persiste. Sin contexto, el

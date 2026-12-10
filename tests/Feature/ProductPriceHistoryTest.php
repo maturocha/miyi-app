@@ -4,7 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\Enums\ProductPriceSource;
 use App\Models\User;
-use App\Services\ProductPriceService;
+use App\Services\ProductService;
 use App\Services\StockEntryService;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Support\Facades\DB;
@@ -108,10 +108,10 @@ class ProductPriceHistoryTest extends TestCase
 
     public function test_sale_prices_formula_rounds_to_two_decimals_and_allows_100_percent(): void
     {
-        $this->assertSame(['price_unit' => '1200.00', 'price_min' => '1450.00'], ProductPriceService::salePrices(1000, 20, 45));
-        $this->assertSame(['price_unit' => '958.33', 'price_min' => '1083.33'], ProductPriceService::salePrices('833.33', '15', '30'));
+        $this->assertSame(['price_unit' => '1200.00', 'price_min' => '1450.00'], ProductService::salePrices(1000, 20, 45));
+        $this->assertSame(['price_unit' => '958.33', 'price_min' => '1083.33'], ProductService::salePrices('833.33', '15', '30'));
         // El trigger leía el % en FLOAT(4,2): 100 quedaba en 99.99 (999.90).
-        $this->assertSame(['price_unit' => '500.00', 'price_min' => '1000.00'], ProductPriceService::salePrices(500, 0, 100));
+        $this->assertSame(['price_unit' => '500.00', 'price_min' => '1000.00'], ProductService::salePrices(500, 0, 100));
     }
 
     // ---- Carga de stock ------------------------------------------------------

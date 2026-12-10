@@ -6,7 +6,7 @@ Cómo se calculan `price_unit` (mayorista) y `price_min` (minorista), cuándo se
 
 ## Fórmula
 
-Único lugar donde se calculan y se escriben: `App\Services\ProductPriceService` (`salePrices()`). `ProductFormRequest::prepareForValidation` lo usa para completar `price_unit`/`price_min` antes de validar, y `saveProduct()` los vuelve a calcular al guardar.
+Único lugar donde se calculan y se escriben: `App\Services\ProductService` (`salePrices()`). `ProductFormRequest::prepareForValidation` lo usa para completar `price_unit`/`price_min` antes de validar, y `saveProduct()` los vuelve a calcular al guardar.
 
 ```
 price_unit = price_purchase + price_purchase * percentage_may / 100    // mayorista
@@ -34,7 +34,7 @@ Un margen de venta del 60 % sobre precio (costo 400, venta 1000 = recargo 150 %)
 |---|---|
 | `POST /products` | Sí |
 | `PUT/PATCH /products/{id}` | Sí (con los valores enviados; el request exige todos los campos) |
-| Ingreso de stock (`POST /stock`, `type=in`) | Por línea, si `update_base_price` (default `true`) y costo > 0: el costo de la línea pasa a ser el costo base y se recalculan los precios con los porcentajes actuales (`StockEntryService` → `ProductPriceService::applyPurchaseCost`). Con `update_base_price=false` solo queda el costo real en `stock_details.price_purchase`. Antes lo hacía el trigger `tr_update_purchase_price_af_stock` (borrado en `2026_12_01_100002`). |
+| Ingreso de stock (`POST /stock`, `type=in`) | Por línea, si `update_base_price` (default `true`) y costo > 0: el costo de la línea pasa a ser el costo base y se recalculan los precios con los porcentajes actuales (`StockEntryService` → `ProductService::applyPurchaseCost`). Con `update_base_price=false` solo queda el costo real en `stock_details.price_purchase`. Antes lo hacía el trigger `tr_update_purchase_price_af_stock` (borrado en `2026_12_01_100002`). |
 | Cambio de promociones | No. Las promociones actúan como `discount` de la línea, no sobre el precio del producto. |
 | Job/command programado | No existe. |
 

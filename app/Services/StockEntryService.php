@@ -19,10 +19,10 @@ use Illuminate\Support\Facades\DB;
  */
 class StockEntryService
 {
-    /** @var ProductPriceService */
+    /** @var ProductService */
     private $prices;
 
-    public function __construct(ProductPriceService $prices)
+    public function __construct(ProductService $prices)
     {
         $this->prices = $prices;
     }

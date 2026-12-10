@@ -6,7 +6,7 @@ use Illuminate\Support\Facades\DB;
 /**
  * Borra SOLO el trigger tr_update_purchase_price_af_stock (al insertar en
  * stock_details con costo > 0 copiaba el costo a products y recalculaba
- * price_min/price_unit). Esa lógica pasa a App\Services\ProductPriceService,
+ * price_min/price_unit). Esa lógica pasa a App\Services\ProductService,
  * llamada desde App\Services\StockEntryService.
  *
  * tr_update_stock (suma de cantidad a products.stock) y los triggers de pedidos

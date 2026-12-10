@@ -4,7 +4,7 @@ use App\Models\Enums\ProductPriceSource;
 use App\Models\Product;
 use App\Models\ProductPrice;
 use App\Models\Stock_details;
-use App\Services\ProductPriceService;
+use App\Services\ProductService;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Migrations\Migration;
 
@@ -75,7 +75,7 @@ class BackfillProductPrices extends Migration
                     if (!$product || isset($done[$detail->id])) {
                         continue;
                     }
-                    $prices = ProductPriceService::salePrices($detail->price_purchase, $product->percentage_may, $product->percentage_min);
+                    $prices = ProductService::salePrices($detail->price_purchase, $product->percentage_may, $product->percentage_min);
                     $rows[] = [
                         'id_product' => $product->id,
                         'price_purchase' => (float) $detail->price_purchase,

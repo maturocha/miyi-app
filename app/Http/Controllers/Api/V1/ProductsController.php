@@ -16,7 +16,7 @@ use App\Exports\ProductsExport;
 use App\Http\Requests\ProductFormRequest;
 use App\Http\Resources\ProductPriceResource;
 use App\Http\Resources\ProductResource;
-use App\Services\ProductPriceService;
+use App\Services\ProductService;
 use Maatwebsite\Excel\Facades\Excel;
 
 class ProductsController extends Controller
@@ -95,7 +95,7 @@ class ProductsController extends Controller
         return Excel::download(new ProductsExport, 'products.xlsx');
     }
 
-    public function store(ProductFormRequest $request, ProductPriceService $prices)
+    public function store(ProductFormRequest $request, ProductService $prices)
     {
         $product = $prices->saveProduct(new Product(), $request->validated(), \Auth::id());
 
@@ -110,7 +110,7 @@ class ProductsController extends Controller
         return new ProductResource($product);
     }
 
-    public function update(ProductFormRequest $request, Product $product, ProductPriceService $prices)
+    public function update(ProductFormRequest $request, Product $product, ProductService $prices)
     {
         $prices->saveProduct($product, $request->validated(), \Auth::id());
 
