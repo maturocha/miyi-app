@@ -17,6 +17,52 @@ class Order_details extends Model
       'promotion_snapshot' => 'array',
   ];
 
+  // cost_unit no es fillable (no lo elige el cliente: lo pone snapshotCost)
+  // ni se serializa: el costo solo lo ven admin/administración, vía el reporte
+  // de rentabilidad. Ojo: /details devuelve el modelo crudo en el listado.
+  protected $hidden = ['cost_unit'];
+
+  /**
+   * Snapshot del costo en cada alta o edición de la línea (también si cambia
+   * el producto). Es el único camino de escritura de líneas: no hay inserts
+   * masivos ni DB::table('order_details') en la app. El backfill
+   * (2026_12_06_100001) escribe con el query builder base, sin pasar por acá.
+   */
+  protected static function booted()
+  {
+      static::saving(function (Order_details $detail) {
+          $detail->snapshotCost();
+      });
+  }
+
+  /**
+   * cost_unit = products.price_purchase vigente (por kg en productos por peso,
+   * igual que price_unit). Costo 0 o sin producto => NULL (desconocido): un
+   * costo 0 inflaría el margen al 100 %.
+   */
+  public function snapshotCost(): void
+  {
+      $cost = $this->id_product
+          ? Product::withTrashed()->whereKey($this->id_product)->value('price_purchase')
+          : null;
+
+      $this->cost_unit = self::normalizeCost($cost);
+  }
+
+  /**
+   * Costo utilizable o null: los costos <= 0 o vacíos se guardan como NULL.
+   *
+   * @param mixed $cost
+   */
+  public static function normalizeCost($cost): ?string
+  {
+      if ($cost === null || $cost === '' || (float) $cost <= 0) {
+          return null;
+      }
+
+      return number_format((float) $cost, 2, '.', '');
+  }
+
   public function getRecordTitle()
   {
       return 'Pedido del ' . Carbon::parse($this->date)->format('d/m/Y') ;

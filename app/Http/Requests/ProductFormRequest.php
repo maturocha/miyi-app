@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests;
 
+use App\Services\ProductService;
 use Illuminate\Foundation\Http\FormRequest;
 
 class ProductFormRequest extends FormRequest
@@ -17,14 +18,10 @@ class ProductFormRequest extends FormRequest
         $percentage_may = $this->input('percentage_may');
         $percentage_min = $this->input('percentage_min');
 
-        if ($price_purchase !== null && $percentage_may !== null && $percentage_min !== null) {
-            $price_unit = $price_purchase + (($price_purchase * $percentage_may) / 100);
-            $price_min = $price_purchase + (($price_purchase * $percentage_min) / 100);
-
-            $this->merge([
-                'price_unit' => number_format((float)$price_unit, 2, '.', ''),
-                'price_min'  => number_format((float)$price_min, 2, '.', ''),
-            ]);
+        // Los precios de venta no se editan a mano: se recalculan desde costo y
+        // porcentajes (lo que mande el front se pisa). Fórmula en ProductService.
+        if (is_numeric($price_purchase) && is_numeric($percentage_may) && is_numeric($percentage_min)) {
+            $this->merge(ProductService::salePrices($price_purchase, $percentage_may, $percentage_min));
         }
     }
 

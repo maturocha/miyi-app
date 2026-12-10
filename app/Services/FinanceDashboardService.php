@@ -2,12 +2,22 @@
 
 namespace App\Services;
 
+use App\Models\Enums\OrderStatus;
 use Carbon\Carbon;
 use Carbon\CarbonPeriod;
 use Illuminate\Support\Facades\DB;
 
 class FinanceDashboardService
 {
+    /** Nombre de categoría para líneas de productos sin categoría (o categoría borrada). */
+    private const SIN_CATEGORIA = 'Sin categoria';
+
+    /**
+     * Estados de pedido que no cuentan como venta en los KPIs de finanzas
+     * (decisión del dueño). Los demás estados sí cuentan.
+     */
+    private const ESTADOS_SIN_VENTA = [OrderStatus::CANCELLED, OrderStatus::FAILED];
+
     public function dashboard(array $filters): array
     {
         $dateFrom = $filters['date_from'];
@@ -40,7 +50,7 @@ class FinanceDashboardService
 
     private function topCustomers(string $dateFrom, string $dateTo, array $filters, int $limit = 10): array
     {
-        $rows = $this->ordersQuery($dateFrom, $dateTo, $filters)
+        $rows = $this->sinPedidosNoVendidos($this->ordersQuery($dateFrom, $dateTo, $filters))
             ->select([
                 'c.id as customer_id',
                 'c.name as customer_name',
@@ -142,7 +152,7 @@ class FinanceDashboardService
 
     private function computeAggregates(array $filters, string $dateFrom, string $dateTo, $collectedByZone): array
     {
-        $sold = $this->ordersQuery($dateFrom, $dateTo, $filters)
+        $sold = $this->sinPedidosNoVendidos($this->ordersQuery($dateFrom, $dateTo, $filters))
             ->select([
                 DB::raw('COUNT(DISTINCT o.id) as orders_count'),
                 DB::raw('COALESCE(SUM(o.total), 0) as sold_total'),
@@ -177,7 +187,7 @@ class FinanceDashboardService
 
     private function buildSeries(array $filters, string $dateFrom, string $dateTo): array
     {
-        $soldByDay = $this->ordersQuery($dateFrom, $dateTo, $filters)
+        $soldByDay = $this->sinPedidosNoVendidos($this->ordersQuery($dateFrom, $dateTo, $filters))
             ->select([
                 DB::raw("DATE(o.date) as day"),
                 DB::raw('COALESCE(SUM(o.total), 0) as sold'),
@@ -217,7 +227,7 @@ class FinanceDashboardService
 
     private function breakdownByZone(string $dateFrom, string $dateTo, array $filters, $collected): array
     {
-        $sold = $this->ordersQuery($dateFrom, $dateTo, $filters)
+        $sold = $this->sinPedidosNoVendidos($this->ordersQuery($dateFrom, $dateTo, $filters))
             ->select([
                 'z.id as zone_id',
                 'z.name as zone_name',
@@ -300,7 +310,7 @@ class FinanceDashboardService
             $q->where('o.id_customer', (int) $filters['customer_id']);
         }
 
-        $soldRows = $q
+        $soldRows = $this->sinPedidosNoVendidos($q)
             ->select([
                 'z.id as zone_id',
                 'z.name as zone_name',
@@ -369,6 +379,18 @@ class FinanceDashboardService
         }
 
         return $q;
+    }
+
+    /**
+     * Deja afuera los pedidos cancelados o fallidos de un query que suma
+     * orders.total (ventas). Solo toca ventas: las cobranzas (account_entries)
+     * no dependen del estado del pedido. NULL cuenta como venta.
+     */
+    private function sinPedidosNoVendidos($q)
+    {
+        return $q->where(function ($w) {
+            $w->whereNull('o.status')->orWhereNotIn('o.status', self::ESTADOS_SIN_VENTA);
+        });
     }
 
     private function expensesTotal(string $dateFrom, string $dateTo, array $filters): float
@@ -696,7 +718,7 @@ class FinanceDashboardService
             $q->where('o.id_customer', (int) $filters['customer_id']);
         }
 
-        return $q
+        return $this->sinPedidosNoVendidos($q)
             ->select([
                 'z.id as zone_id',
                 'z.name as zone',
@@ -725,16 +747,32 @@ class FinanceDashboardService
         ];
     }
 
+    /**
+     * Líneas de pedidos entregados en el período, con los filtros opcionales.
+     * Mismo criterio de estado y fechas que ProfitabilityReportService: solo
+     * orders.status = delivered y orders.date en [from, to] (límite superior
+     * exclusivo, to + 1 día, por si la columna tuviera hora).
+     *
+     * Categoría, cliente, barrio y zona son LEFT JOIN: una línea sin
+     * categoría (producto sin id_category o categoría borrada) o de un cliente
+     * sin barrio/zona no se pierde. Los filtros por zona y por categoría se
+     * aplican con WHERE sobre z.id y p.id_category, así que excluyen esas líneas
+     * solo cuando se filtra por ellas.
+     */
     private function orderDetailsQuery(string $dateFrom, string $dateTo, array $filters)
     {
         $q = DB::table('order_details as od')
             ->join('orders as o', 'o.id', '=', 'od.id_order')
             ->join('products as p', 'p.id', '=', 'od.id_product')
-            ->join('categories as cat', 'cat.id', '=', 'p.id_category')
-            ->join('customers as c', 'c.id', '=', 'o.id_customer')
-            ->join('neighborhoods as n', 'n.id', '=', 'c.id_neighborhood')
-            ->join('zones as z', 'z.id', '=', 'n.id_zone')
-            ->whereBetween('o.date', [$dateFrom, $dateTo]);
+            ->leftJoin('categories as cat', function ($join) {
+                $join->on('cat.id', '=', 'p.id_category')->whereNull('cat.deleted_at');
+            })
+            ->leftJoin('customers as c', 'c.id', '=', 'o.id_customer')
+            ->leftJoin('neighborhoods as n', 'n.id', '=', 'c.id_neighborhood')
+            ->leftJoin('zones as z', 'z.id', '=', 'n.id_zone')
+            ->where('o.status', OrderStatus::DELIVERED)
+            ->where('o.date', '>=', $dateFrom)
+            ->where('o.date', '<', Carbon::parse($dateTo)->addDay()->toDateString());
 
         if (!empty($filters['zone_id'])) {
             $q->where('z.id', (int) $filters['zone_id']);
@@ -765,7 +803,7 @@ class FinanceDashboardService
                 'cat.name as category_name',
                 DB::raw('SUM(od.quantity) as quantity_sold'),
                 DB::raw('SUM(od.weight) as weight_sold'),
-                DB::raw('ROUND(SUM(od.price_final * ((100 - od.discount)/100) * ((100 - o.discount)/100)), 2) as revenue_total'),
+                DB::raw('ROUND(SUM(' . ProfitabilityReportService::REVENUE_SQL . '), 2) as revenue_total'),
             ])
             ->groupBy('p.id', 'p.name', 'cat.id', 'cat.name');
 
@@ -782,8 +820,8 @@ class FinanceDashboardService
             return [
                 'product_id' => (int) $r->product_id,
                 'product_name' => $r->product_name,
-                'category_id' => (int) $r->category_id,
-                'category_name' => $r->category_name,
+                'category_id' => $r->category_id !== null ? (int) $r->category_id : null,
+                'category_name' => $r->category_name ?? self::SIN_CATEGORIA,
                 'quantity_sold' => (float) $r->quantity_sold,
                 'weight_sold' => (float) $r->weight_sold,
                 'revenue_total' => $this->round2((float) $r->revenue_total),
@@ -798,7 +836,7 @@ class FinanceDashboardService
                 'cat.id as category_id',
                 'cat.name as category_name',
                 DB::raw('SUM(od.quantity) as quantity_sold'),
-                DB::raw('ROUND(SUM(od.price_final * ((100 - od.discount)/100) * ((100 - o.discount)/100)), 2) as revenue_total'),
+                DB::raw('ROUND(SUM(' . ProfitabilityReportService::REVENUE_SQL . '), 2) as revenue_total'),
             ])
             ->groupBy('cat.id', 'cat.name');
 
@@ -813,8 +851,8 @@ class FinanceDashboardService
 
         return array_map(function ($r) {
             return [
-                'category_id' => (int) $r->category_id,
-                'category_name' => $r->category_name,
+                'category_id' => $r->category_id !== null ? (int) $r->category_id : null,
+                'category_name' => $r->category_name ?? self::SIN_CATEGORIA,
                 'quantity_sold' => (float) $r->quantity_sold,
                 'revenue_total' => $this->round2((float) $r->revenue_total),
             ];

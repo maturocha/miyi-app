@@ -3,14 +3,13 @@
 namespace App\Http\Controllers\Api\V1;
 
 use App\Models\Stock;
-use App\Models\Stock_details;
 use Illuminate\Support\Facades\Auth;
 use App\Http\Controllers\Controller;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Pagination\LengthAwarePaginator;
-use Carbon\Carbon;
 use App\Http\Requests\StockFormRequest;
+use App\Services\StockEntryService;
 
 class StockController extends Controller
 {
@@ -33,53 +32,11 @@ class StockController extends Controller
      *
      * @return Illuminate\Http\JsonResponse
      */
-    public function store(StockFormRequest $request) : JsonResponse
+    public function store(StockFormRequest $request, StockEntryService $stockEntries) : JsonResponse
     {
-        $userid = \Auth::id();
-        $data = $request->validated();
-        $values = [
-            'id_user' => $userid,
-            'date' => Carbon::now()->timezone('America/Argentina/Buenos_Aires'),
-            'type' => $data['type'],
-            'notes' => $data['notes'] ?? '',
-        ];
-        $stock = Stock::create($values);
-        $items = $data['items'] ?? [];
+        $stock = $stockEntries->register($request->validated(), \Auth::id());
 
-        if ($stock) {
-            $details = $this->buildStockDetails($items, $stock->id, $values['type']);
-            Stock_details::insert($details);
-            $response = response()->json($stock, 201);
-        } else {
-            $response = response()->json(['data' => 'Resource can not be created'], 500);
-        }
-        return $response;
-    }
-
-    /**
-     * Construye los detalles del stock para insertar en la base de datos
-     *
-     * @param array $items
-     * @param int $stockId
-     * @param string $type
-     * @return array
-     */
-    private function buildStockDetails(array $items, int $stockId, string $type): array
-    {
-        $details = [];
-        foreach ($items as $item) {
-            $aux = [
-                'id_stock' => $stockId,
-                'id_product' => $item['id_product'],
-                'quantity' => $type === 'in' ? $item['quantity'] : -abs($item['quantity']),
-            ];
-            if ($type === 'in') {
-                $aux['id_provider'] = $item['id_provider'];
-                $aux['price_purchase'] = $item['price_purchase'];
-            }
-            $details[] = $aux;
-        }
-        return $details;
+        return response()->json($stock, 201);
     }
 
     /**

@@ -2,15 +2,15 @@
 
 Movimientos de stock (ingresos/egresos), quién mantiene `products.stock` y cómo se valida el stock al cargar líneas de pedido.
 
-Última revisión: 2026-09-27 (basado en el código actual)
+Última revisión: 2026-12-01 (basado en el código actual)
 
 ## Modelo
 
 - `stocks` (cabecera): `id`, `date`, `id_user`, `type` (`in` | `out`), `notes`, timestamps.
-- `stock_details` (líneas): `id_stock`, `id_product`, `quantity`, `id_provider`, `price_purchase`, `due_date`, `bulto_reference`.
+- `stock_details` (líneas): `id_stock`, `id_product`, `quantity`, `id_provider`, `price_purchase`, `due_date`, `bulto_reference`, `update_base_price` (`true` si la línea movió el costo base; `false` si no; `null` en líneas anteriores a 2026-12).
 - `products.stock`: stock actual que leen el listado, el resource y el validador de pedidos.
 
-`quantity` se guarda **con signo**: positivo en `in`, negativo en `out` (`StockController::buildStockDetails`, `app/Http/Controllers/Api/V1/StockController.php:67-83`).
+`quantity` se guarda **con signo**: positivo en `in`, negativo en `out` (`App\Services\StockEntryService`, único lugar que inserta en `stock_details`).
 
 ## Quién escribe `products.stock`
 
@@ -20,7 +20,7 @@ Nadie en `app/`. No hay observers de `Stock`/`Stock_details`/`Order_details`, ni
 
 - Si reacciona a `stock_details` (ingresos/egresos) y/o a `order_details` (ventas).
 - Si revierte al editar/borrar una línea de pedido o al cancelar un pedido.
-- Si también actualiza `products.price_purchase`.
+- ~~Si también actualiza `products.price_purchase`~~: lo hacía otro trigger, `tr_update_purchase_price_af_stock`, borrado en `2026_12_01_100002`; esa lógica ahora vive en `StockEntryService`/`ProductService`. `tr_update_stock` (cantidad) sigue vivo.
 
 Verificación sugerida: `SHOW TRIGGERS;` y `SHOW CREATE TABLE products;` en producción.
 
@@ -39,6 +39,7 @@ Body (`app/Http/Requests/StockFormRequest.php`):
 | `items.*.quantity` | `required\|integer\|min:1` (siempre positivo; el signo lo pone el controller) |
 | `items.*.id_provider` | `required\|exists:providers,id` **solo si `type=in`** |
 | `items.*.price_purchase` | `required\|numeric\|min:0` **solo si `type=in`** |
+| `items.*.update_base_price` | `sometimes\|nullable\|boolean`, default `true`, **solo si `type=in`**. Ver [precios.md](precios.md#cuándo-se-recalcula). |
 
 Ejemplo:
 
@@ -54,8 +55,8 @@ Con `type=out` y `quantity: 5` se guarda `quantity = -5`, sin proveedor ni costo
 Comportamiento a tener en cuenta:
 
 - `date` = `Carbon::now()` en `America/Argentina/Buenos_Aires`; `created_at` usa el timezone de la app (`APP_TIMEZONE`, default `UTC`). Los historiales ordenan por `created_at`.
-- Sin transacción: `Stock::create()` y luego `Stock_details::insert()`. Si falla el insert queda una cabecera sin líneas.
-- `insert()` masivo: `stock_details` queda sin `created_at`/`updated_at`.
+- Todo en una transacción: cabecera, líneas (`create()` una por una, con `created_at`) y actualización de precios.
+- El servicio **no** suma `products.stock`: lo hace el trigger `tr_update_stock` al insertar cada línea.
 - `quantity` entero: **no se pueden cargar fracciones de kg** para productos `type_product = w`.
 - Un `out` no valida contra el stock disponible (puede dejarlo negativo, si el trigger lo permite).
 - `due_date` y `bulto_reference` nunca se escriben desde la API.

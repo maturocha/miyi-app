@@ -108,6 +108,7 @@ Route::namespace('Api')->name('api.')->group(function () {
                 Route::resource('products', 'ProductsController');
                 Route::get('products/{id}/sales-history', 'ProductsController@salesHistory');
                 Route::get('products/{id}/stock-history', 'ProductsController@stockHistory');
+                Route::get('products/{id}/price-history', 'ProductsController@priceHistory');
 
                 Route::resource('promotions', 'PromotionController');
 
@@ -116,6 +117,9 @@ Route::namespace('Api')->name('api.')->group(function () {
                 // Finance dashboard (new; does not modify existing endpoints)
                 Route::get('finance/dashboard', 'FinanceDashboardController@index');
                 Route::get('finance/dashboard/products', 'FinanceDashboardController@products');
+
+                // Rentabilidad por producto (costo por línea): admin y administración.
+                Route::get('reports/profitability', 'ReportsController@profitability');
 
                 // Página de Inicio (#56): resumen agregado por rol, una sola request.
                 Route::get('home', 'HomeController@index');

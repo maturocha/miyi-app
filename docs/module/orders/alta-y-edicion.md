@@ -52,6 +52,8 @@ price_final = cantidad × price_unit × (1 − discount / 100)
 
 Ejemplo: 20 u × $1.519,35 con 0 % → **$30.387**.
 
+Al guardar (alta o edición) la línea copia el costo actual del producto en `cost_unit` (por kg en productos por peso). Ver [rentabilidad.md](rentabilidad.md).
+
 Si la línea tiene promoción, `price_final` y `discount` los define la promoción y se guarda un `promotion_snapshot` con la promoción del momento. Detalle en [Productos](../productos/index.md).
 
 ## Totales de la cabecera (`Order::recalculateTotals`)

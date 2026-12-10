@@ -14,7 +14,9 @@ use Illuminate\Pagination\LengthAwarePaginator;
 
 use App\Exports\ProductsExport;
 use App\Http\Requests\ProductFormRequest;
+use App\Http\Resources\ProductPriceResource;
 use App\Http\Resources\ProductResource;
+use App\Services\ProductService;
 use Maatwebsite\Excel\Facades\Excel;
 
 class ProductsController extends Controller
@@ -93,9 +95,9 @@ class ProductsController extends Controller
         return Excel::download(new ProductsExport, 'products.xlsx');
     }
 
-    public function store(ProductFormRequest $request)
+    public function store(ProductFormRequest $request, ProductService $prices)
     {
-        $product = Product::create($request->validated());
+        $product = $prices->saveProduct(new Product(), $request->validated(), \Auth::id());
 
         if ($request->hasFile('file')) {
             $file = $request->file('file');
@@ -108,9 +110,9 @@ class ProductsController extends Controller
         return new ProductResource($product);
     }
 
-    public function update(ProductFormRequest $request, Product $product)
+    public function update(ProductFormRequest $request, Product $product, ProductService $prices)
     {
-        $product->update($request->validated());
+        $prices->saveProduct($product, $request->validated(), \Auth::id());
 
         if ($request->hasFile('file')) {
             $file = $request->file('file');
@@ -180,6 +182,34 @@ class ProductsController extends Controller
                 'last_page' => max((int) ceil($result['total'] / max($perPage, 1)), 1),
                 'per_page' => $perPage,
                 'total' => $result['total'],
+            ],
+        ]);
+    }
+
+    /**
+     * Historial de precios paginado (product_prices), más reciente primero.
+     * GET /products/{id}/price-history?page=&per_page= (default 20, máx. 100).
+     */
+    public function priceHistory(Request $request, $id): JsonResponse
+    {
+        // Expone costos: mismos roles que ven history_prices en el detalle.
+        $user = auth()->guard('api')->user();
+        if (!$user || !($user->hasRole('admin') || $user->hasRole('administracion'))) {
+            return response()->json(['message' => 'Forbidden'], 403);
+        }
+        $product = Product::withTrashed()->find($id);
+        if (!$product) {
+            return response()->json(['message' => 'Product not found'], 404);
+        }
+        $page = $product->priceHistoryQuery()->paginate($this->perPage($request, 20, 100));
+
+        return response()->json([
+            'data' => ProductPriceResource::collection($page->getCollection())->resolve(),
+            'meta' => [
+                'current_page' => $page->currentPage(),
+                'last_page' => $page->lastPage(),
+                'per_page' => $page->perPage(),
+                'total' => $page->total(),
             ],
         ]);
     }

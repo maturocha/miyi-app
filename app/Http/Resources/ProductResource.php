@@ -7,6 +7,7 @@ use App\Http\Resources\PromotionResource;
 
 class ProductResource extends JsonResource
 {
+    const HISTORY_PRICES_LIMIT = 20;
 
     public function toArray($request)
     {
@@ -20,6 +21,12 @@ class ProductResource extends JsonResource
         $routeName = $route ? $route->getName() : '';
         $isShow = $routeName && (str_contains($routeName, 'show') || $route->hasParameter('product'));
         $isIndex = $routeName && (str_contains($routeName, 'index') || (!$isShow && $routeName !== ''));
+
+        // Costo base: admin siempre; administracion solo en el detalle
+        // GET /products/{id} (acción show), que usa la carga de stock. No se
+        // abre en listado, store/update ni otros endpoints.
+        $isShowAction = $route && $route->getActionMethod() === 'show';
+        $canSeePurchasePrice = $isAdmin || ($isContable && $isShowAction);
 
         $data = [
             'id'                => $this->id,
@@ -57,12 +64,19 @@ class ProductResource extends JsonResource
                 'percentage_min' => $this->percentage_min,
                 'show_store'     => (bool) $this->show_store,
             ]);
+        } elseif ($canSeePurchasePrice) {
+            $data['price_purchase'] = $this->price_purchase;
         }
 
         // Información adicional solo para vista individual (show)
         if ($isShow && $isAdminOrContable) {
             $data = array_merge($data, [
-                'history_prices'  => $this->historyPrices(),
+                // Últimos HISTORY_PRICES_LIMIT cambios de precio; el resto en
+                // GET /products/{id}/price-history.
+                'history_prices'  => ProductPriceResource::collection(
+                    $this->priceHistoryQuery()->take(self::HISTORY_PRICES_LIMIT)->get()
+                )->resolve(),
+                'history_prices_total' => $this->prices()->count(),
                 'history_stock'   => [
                     'data' => $this->stockMoving(5),
                     'total' => $this->stockMovingTotal(),
