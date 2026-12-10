@@ -138,6 +138,20 @@ GROUP BY c.id, c.current_balance
 HAVING ABS(c.current_balance - ledger) > 0.01;
 ```
 
+## Saldo previo del reparto (`previous_balance`)
+
+`GET /deliveries/{id}` expone en cada `orders[].order.customer` el campo `previous_balance` (número, 2 decimales; positivo = deuda, negativo = a favor). Lo calcula `DeliveryPreviousBalanceService` en lote: una sola query agrupada por `customer_id` para todos los clientes del reparto.
+
+**Definición:** suma (débito +monto, crédito −monto) de los movimientos `validated` del cliente con `occurred_at < corte`, excluyendo los del propio reparto. El corte es `DeliveryLedgerService::occurredAtFor($delivery)` (mediodía de `delivery_date`). Los del propio reparto son:
+
+- cargos `orders` de sus pedidos entregados en este reparto,
+- cobros `delivery_orders` de sus filas de pedido,
+- cobros extra `delivery` con `source_id` = este reparto.
+
+Clientes sin movimientos previos dan `0`. El valor no depende del estado del reparto: en curso, finalizado o cerrado da lo mismo, porque los movimientos del reparto quedan excluidos y los de antes del corte ya están validados.
+
+**Movimientos anteriores al 2026-11-08:** `occurred_at` era `finished_at` (no el mediodía de `delivery_date`), así que para esos repartos el corte puede diferir un poco. Un movimiento de otro reparto o manual de ese mismo día, cargado antes del mediodía o después, puede quedar del lado equivocado. No hay backfill; si hace falta exactitud en esos casos, se revisa con los movimientos de la fecha.
+
 ## Cómo lo ve el front
 
 El API envía datos crudos; `models/AccountEntry.ts` (`getSourceDisplay`) arma label y link:
