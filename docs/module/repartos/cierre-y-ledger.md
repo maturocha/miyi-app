@@ -140,7 +140,7 @@ HAVING ABS(c.current_balance - ledger) > 0.01;
 
 ## Saldo previo del reparto (`previous_balance`)
 
-`GET /deliveries/{id}` expone en cada `orders[].order.customer` el campo `previous_balance` (número, 2 decimales; positivo = deuda, negativo = a favor). Lo calcula `DeliveryPreviousBalanceService` en lote: una sola query agrupada por `customer_id` para todos los clientes del reparto.
+`GET /deliveries/{id}` expone en cada `orders[].order.customer` el campo `previous_balance` (número, 2 decimales; positivo = deuda, negativo = a favor). Lo calcula `Delivery::previousBalancesByCustomer()` (modelo `App\Models\Delivery`) en lote: una sola query agrupada por `customer_id` para todos los clientes del reparto; `DeliveriesController@show` asigna el valor a cada cliente.
 
 **Definición:** suma (débito +monto, crédito −monto) de los movimientos `validated` del cliente con `occurred_at < corte`, excluyendo los del propio reparto. El corte es `DeliveryLedgerService::occurredAtFor($delivery)` (mediodía de `delivery_date`). Los del propio reparto son:
 
