@@ -30,8 +30,6 @@ class DeliveryUpdateRequest extends FormRequest
             'delivery_date' => 'sometimes|date',
             'owner_user_id' => 'sometimes|exists:users,id',
             'status' => 'sometimes|in:' . implode(',', DeliveryStatus::all()),
-            'expenses_amount' => 'nullable|numeric|min:0|max:999999.99',
-            'expenses_notes' => 'nullable|string|max:2000',
             'notes' => 'nullable|string|max:1000',
             'orders' => 'nullable|array',
             'orders.*.id' => [
@@ -92,10 +90,6 @@ class DeliveryUpdateRequest extends FormRequest
             'delivery_date.date' => 'La fecha de reparto debe ser una fecha válida.',
             'owner_user_id.exists' => 'El usuario seleccionado no existe.',
             'status.in' => 'El estado seleccionado no es válido.',
-            'expenses_amount.numeric' => 'El monto de gastos debe ser un número.',
-            'expenses_amount.min' => 'El monto de gastos no puede ser negativo.',
-            'expenses_amount.max' => 'El monto de gastos no puede exceder 999,999.99.',
-            'expenses_notes.max' => 'Las notas de gastos no pueden exceder los 2000 caracteres.',
             'notes.max' => 'Las notas no pueden exceder los 1000 caracteres.',
         ];
     }

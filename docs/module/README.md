@@ -9,6 +9,7 @@ Lógica de negocio del API, organizada por módulo. Cada módulo tiene un `index
 | [Productos](productos/index.md) | Catálogo, precios, stock y promociones |
 | [Clientes](clientes/index.md) | Ficha, tipo, saldo y cumpleaños |
 | [Inicio](inicio.md) | Resumen agregado de la home (`GET /home`): secciones, permisos y reglas |
+| [Gastos](gastos/index.md) | Gastos de reparto y generales: categorías, endpoints, permisos, migración desde `expenses_amount` |
 
 ## Convenciones
 

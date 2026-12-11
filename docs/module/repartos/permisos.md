@@ -2,7 +2,7 @@
 
 Quién puede hacer qué con un reparto, según `app/Policies/DeliveryPolicy.php`, `AccountEntryPolicy` y los chequeos en controllers.
 
-Última revisión: 2026-09-27 (basado en el código actual).
+Última revisión: 2026-12-11 (basado en el código actual).
 
 ## Roles (`roles.id`)
 
@@ -27,7 +27,7 @@ Quién puede hacer qué con un reparto, según `app/Policies/DeliveryPolicy.php`
 | Agregar pedido | Privilegiados | `not_started` |
 | Iniciar | Encargado (si `not_started`) o privilegiados | El servicio rechaza `finished`/`closed` |
 | Operar pedido | Encargado (si `in_progress`) o privilegiados | Nunca `closed` |
-| Gastos | Encargado (si `in_progress`) o privilegiados | Privilegiados: cualquier estado |
+| Gastos (crear, editar, borrar) | Encargado (si `in_progress`) o privilegiados | Reparto `closed`: solo admin (`ExpensePolicy`). Ver [gastos](../gastos/index.md) |
 | Finalizar | Encargado (si `in_progress`) o privilegiados | El servicio rechaza `closed` |
 | Cerrar | Privilegiados | Solo `finished` |
 | Borrar | Solo admin | Nunca `closed` |

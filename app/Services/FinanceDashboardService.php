@@ -393,16 +393,25 @@ class FinanceDashboardService
         });
     }
 
-    private function expensesTotal(string $dateFrom, string $dateTo, array $filters): float
+    /**
+     * Total de gastos (tabla expenses) con fecha expenses.date en [dateFrom, dateTo].
+     * Incluye gastos generales (sin reparto). Con filtro de encargado solo cuentan los
+     * gastos de repartos de ese encargado (los generales no tienen encargado).
+     *
+     * Hoy no lo consume dashboard(): la respuesta no expone gastos. Queda público para
+     * los totales por mes y las comparaciones con el cálculo anterior (deliveries.expenses_amount).
+     */
+    public function expensesTotal(string $dateFrom, string $dateTo, array $filters): float
     {
-        $q = DB::table('deliveries as d')
-            ->whereBetween('d.delivery_date', [$dateFrom, $dateTo]);
+        $q = DB::table('expenses as e')
+            ->leftJoin('deliveries as d', 'd.id', '=', 'e.delivery_id')
+            ->whereBetween('e.date', [$dateFrom, $dateTo]);
 
         if (!empty($filters['owner_user_id'])) {
             $q->where('d.owner_user_id', (int) $filters['owner_user_id']);
         }
 
-        $total = $q->sum('d.expenses_amount');
+        $total = $q->sum('e.amount');
         return (float) ($total ?: 0);
     }
 
