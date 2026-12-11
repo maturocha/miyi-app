@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\Enums\OrderStatus;
+use App\Models\Expense;
 use Carbon\Carbon;
 use Carbon\CarbonPeriod;
 use Illuminate\Support\Facades\DB;
@@ -403,16 +404,11 @@ class FinanceDashboardService
      */
     public function expensesTotal(string $dateFrom, string $dateTo, array $filters): float
     {
-        $q = DB::table('expenses as e')
-            ->leftJoin('deliveries as d', 'd.id', '=', 'e.delivery_id')
-            ->whereBetween('e.date', [$dateFrom, $dateTo]);
-
-        if (!empty($filters['owner_user_id'])) {
-            $q->where('d.owner_user_id', (int) $filters['owner_user_id']);
-        }
-
-        $total = $q->sum('e.amount');
-        return (float) ($total ?: 0);
+        return Expense::totalAmount([
+            'date_from' => $dateFrom,
+            'date_to' => $dateTo,
+            'owner_user_id' => $filters['owner_user_id'] ?? null,
+        ]);
     }
 
     private function paymentMethodsSubquery(string $dateFrom, string $dateTo)

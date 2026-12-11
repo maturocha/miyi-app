@@ -9,7 +9,8 @@ use Illuminate\Support\Carbon;
 
 /**
  * Copia cada deliveries.expenses_amount > 0 a un gasto de la tabla expenses:
- *   - category = other, payment_method = cash;
+ *   - category según la nota (categoryForNotes): la nota exacta de la lista va a su
+ *     categoría; si no coincide, other. payment_method = cash;
  *   - date = deliveries.delivery_date; amount = expenses_amount;
  *   - notes = expenses_notes (null si está vacío);
  *   - delivery_id = el reparto; user_id = su encargado (owner_user_id).
@@ -29,6 +30,48 @@ use Illuminate\Support\Carbon;
 class MigrateDeliveryExpensesAmountToExpenses extends Migration
 {
     private const CHUNK = 500;
+
+    /**
+     * Nota (ya normalizada) => categoría. Lista fija de la migración (no depende de
+     * ExpenseCategory, para que un cambio futuro del enum no reinterprete la copia).
+     */
+    private const NOTE_CATEGORY = [
+        'gas' => 'fuel',
+        'gas fiorino' => 'fuel',
+        'nafta' => 'fuel',
+        'nafta fiorino' => 'fuel',
+        'combustible' => 'fuel',
+        '30 nafta 21 gas' => 'fuel',
+        '20 nafta 13.2 gas' => 'fuel',
+        'gas 19400, nafta 20000' => 'fuel',
+        '9600 gas hoy, 30000 nafta hoy, 16300 gas viernes' => 'fuel',
+        'nafta moto, gas fiorino, nafta fiorino' => 'fuel',
+        'gomeria fiorino' => 'vehicle_maintenance',
+        'parche fiorino' => 'vehicle_maintenance',
+        'aire gomas' => 'vehicle_maintenance',
+        'liquido frenos' => 'vehicle_maintenance',
+        'oblea ema' => 'vehicle_maintenance',
+        'peaje' => 'tolls',
+        'gatorade' => 'travel',
+        'yogurt emi' => 'travel',
+    ];
+
+    /**
+     * Categoría de un gasto según su nota guardada. Comparación exacta tras
+     * LOWER(TRIM(notes)): recorta solo espacios (como TRIM de SQL) y pasa a minúsculas
+     * UTF-8 (como LOWER). Sin LIKE y sin collation: "Náfta" no matchea "nafta".
+     * Sin nota o nota no listada: other.
+     */
+    public static function categoryForNotes(?string $notes): string
+    {
+        if ($notes === null) {
+            return ExpenseCategory::OTHER;
+        }
+
+        $key = mb_strtolower(trim($notes, ' '), 'UTF-8');
+
+        return self::NOTE_CATEGORY[$key] ?? ExpenseCategory::OTHER;
+    }
 
     public function up()
     {
@@ -63,16 +106,18 @@ class MigrateDeliveryExpensesAmountToExpenses extends Migration
                     continue;
                 }
 
-                $notes = trim((string) $delivery->expenses_notes);
+                $trimmed = trim((string) $delivery->expenses_notes);
+                $notes = $trimmed !== '' ? $trimmed : null;
 
                 $rows[] = [
                     'date' => $delivery->delivery_date->format('Y-m-d'),
                     // Atributo crudo de la columna (no el accessor `expenses_amount`, que es el
                     // total de la tabla expenses y acá todavía está vacía).
                     'amount' => number_format((float) $delivery->getAttributes()['expenses_amount'], 2, '.', ''),
-                    'category' => ExpenseCategory::OTHER,
+                    // Se clasifica por la nota ya guardada (la misma que queda en notes).
+                    'category' => self::categoryForNotes($notes),
                     'payment_method' => PaymentMethod::CASH,
-                    'notes' => $notes !== '' ? $notes : null,
+                    'notes' => $notes,
                     'delivery_id' => (int) $delivery->id,
                     'user_id' => $delivery->owner_user_id ? (int) $delivery->owner_user_id : null,
                     'created_at' => $now,

@@ -13,12 +13,13 @@ class ExpenseCategory
     const TOLLS = 'tolls';
     const TRAVEL = 'travel';
     const VEHICLE_MAINTENANCE = 'vehicle_maintenance';
-    const MAINTENANCE = 'maintenance';
     const UTILITIES = 'utilities';
-    const SALARIES = 'salaries';
-    const RENT = 'rent';
+    const STAFF = 'staff';
+    const ACCOUNTING = 'accounting';
+    const SOFTWARE = 'software';
     const TAXES = 'taxes';
     const BANK_FEES = 'bank_fees';
+    const INSURANCE = 'insurance';
     const SUPPLIES = 'supplies';
     const OTHER = 'other';
 
@@ -31,15 +32,16 @@ class ExpenseCategory
     {
         return [
             self::FUEL => 'Combustible',
-            self::TOLLS => 'Peajes y estacionamiento',
+            self::TOLLS => 'Peajes y cochera',
             self::TRAVEL => 'Viáticos',
-            self::VEHICLE_MAINTENANCE => 'Mantenimiento de vehículo',
-            self::MAINTENANCE => 'Mantenimiento (local y equipos)',
+            self::VEHICLE_MAINTENANCE => 'Mantenimiento de vehículos',
             self::UTILITIES => 'Servicios (luz, internet, teléfono, agua)',
-            self::SALARIES => 'Sueldos y jornales',
-            self::RENT => 'Alquiler',
-            self::TAXES => 'Impuestos y tasas',
-            self::BANK_FEES => 'Comisiones bancarias y de cobro',
+            self::STAFF => 'Personal (sueldos y changas)',
+            self::ACCOUNTING => 'Contador y honorarios',
+            self::SOFTWARE => 'Sistemas y software',
+            self::TAXES => 'Impuestos (monotributo, IIBB, patentes)',
+            self::BANK_FEES => 'Comisiones bancarias y Mercado Pago',
+            self::INSURANCE => 'Seguros',
             self::SUPPLIES => 'Insumos y embalaje',
             self::OTHER => 'Otros',
         ];

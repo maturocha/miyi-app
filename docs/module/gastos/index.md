@@ -26,20 +26,25 @@ Relaciones: `Delivery::expenses()` (hasMany), `Expense::delivery()` y `Expense::
 
 La columna `expenses.category` es `string(50)`, **no** un enum de MySQL. Las keys válidas son las constantes de `App\Models\Enums\ExpenseCategory` (mismo criterio que `PaymentMethod`). Ese mismo listado alimenta `GET /expense-categories` y la validación (`Rule::in`). Sumar una categoría = agregar la constante, su label en `labels()`, y actualizar esta tabla. No hace falta migración.
 
+El orden de la tabla es el de `GET /expense-categories`. Pagos a proveedores no es una categoría: va en un módulo aparte.
+
 | key | Label |
 |---|---|
 | `fuel` | Combustible |
-| `tolls` | Peajes y estacionamiento |
+| `tolls` | Peajes y cochera |
 | `travel` | Viáticos |
-| `vehicle_maintenance` | Mantenimiento de vehículo |
-| `maintenance` | Mantenimiento (local y equipos) |
+| `vehicle_maintenance` | Mantenimiento de vehículos |
 | `utilities` | Servicios (luz, internet, teléfono, agua) |
-| `salaries` | Sueldos y jornales |
-| `rent` | Alquiler |
-| `taxes` | Impuestos y tasas |
-| `bank_fees` | Comisiones bancarias y de cobro |
+| `staff` | Personal (sueldos y changas) |
+| `accounting` | Contador y honorarios |
+| `software` | Sistemas y software |
+| `taxes` | Impuestos (monotributo, IIBB, patentes) |
+| `bank_fees` | Comisiones bancarias y Mercado Pago |
+| `insurance` | Seguros |
 | `supplies` | Insumos y embalaje |
 | `other` | Otros |
+
+Las keys `rent`, `maintenance` y `salaries` ya no existen: la API responde 422 si llegan. Todavía no corrió ninguna migración de gastos en producción, así que no hay filas con esas keys.
 
 ## Endpoints
 
@@ -52,20 +57,24 @@ La columna `expenses.category` es `string(50)`, **no** un enum de MySQL. Las key
 | DELETE | `/expenses/{id}` | Borra (hard delete). 204 |
 | GET | `/deliveries/{id}` | Suma `expenses` (lista), `expenses_total`, y `totals.expenses` / `totals.net` desde la tabla |
 | PUT | `/deliveries/{id}/expenses` | **Retirado: 410** |
-| GET | `/analytics/expenses` | Totales del rango (ver abajo) |
+| GET | `/finance/expenses` | Totales del rango por scope, categoría, mes y medio de pago (ver abajo) |
 
 Un reparto puede tener N gastos (`hasMany`): `GET /deliveries/{id}` devuelve todos en `expenses`, y `expenses_total` es su suma.
 
-### Analytics: `GET /analytics/expenses`
+### Totales: `GET /finance/expenses`
 
-Query: `from` y `to` (Y-m-d, obligatorios, `to >= from`, máximo 366 días inclusive), `delivery_id` (opcional), `scope` = `all` \| `general` \| `delivery` (opcional, default `all`). Filtra por `expenses.date`. Permisos: los de `GET /expenses` (roles 1, 2, 4). Controller `ExpenseAnalyticsController`, service `ExpenseAnalyticsService`. Una query por dimensión, sin N+1.
+Método `FinanceDashboardController::expenses`, dentro de la sección de finanzas (`finance/dashboard`).
+
+Query: `date_from` y `date_to` (Y-m-d, obligatorios, `date_to >= date_from`, máximo 366 días inclusive; si no, 422), `delivery_id` (opcional), `scope` = `all` \| `general` \| `delivery` (opcional, default `all`). Filtra por `expenses.date`. Permisos: los de `finance/dashboard` (roles 1, 2, 4), que son los mismos de `GET /expenses`. Una query agrupada por dimensión, sin N+1.
+
+Parámetros de error: sin `date_from`/`date_to` o con `date_to < date_from` → 422 con el error de validación de Laravel; rango de más de 366 días → 422 `{ "message": "date range cannot exceed 366 days" }`.
 
 ```json
 {
-  "meta": { "from": "2026-03-01", "to": "2026-04-30" },
+  "meta": { "date_from": "2026-03-01", "date_to": "2026-04-30" },
   "total": 239.75,
   "by_category": [
-    { "key": "rent", "label": "Alquiler", "total": 100.0, "count": 1 },
+    { "key": "utilities", "label": "Servicios (luz, internet, teléfono, agua)", "total": 100.0, "count": 1 },
     { "key": "fuel", "label": "Combustible", "total": 85.5, "count": 2 }
   ],
   "by_month": [
@@ -83,7 +92,9 @@ Query: `from` y `to` (Y-m-d, obligatorios, `to >= from`, máximo 366 días inclu
 - Sin `data` envoltorio (igual que `finance/dashboard` y `reports/profitability`).
 - `by_category`, `by_payment_method`: solo las keys con gastos en el rango, de mayor a menor `total`. `by_month`: solo meses con gastos, ascendente (`YYYY-MM`). `by_scope` siempre trae `general` y `delivery`.
 - `total` = `by_scope.general + by_scope.delivery` = suma de `by_category` = suma de `by_month` = suma de `by_payment_method`.
-- Diferencia con el resto de analytics: `finance/dashboard` usa `date_from`/`date_to`; este endpoint usa `from`/`to` como `reports/profitability` y `GET /expenses`.
+- Los parámetros de rango son los mismos que `finance/dashboard` (`date_from`/`date_to`). El `GET /analytics/expenses` anterior fue retirado (404).
+
+Lógica: los resúmenes son métodos estáticos de `App\Models\Expense` (`summary`, `totalsByScope`, `totalsByCategory`, `totalsByMonth`, `totalsByPaymentMethod`, `totalAmount`), construidos sobre `Expense::filtered($filters)`, que aplica los scopes `betweenDates`, `scopedTo`, `ofDelivery` y `ofOwner`.
 
 Respuesta de un gasto (`ExpenseResource`): `id`, `date`, `amount`, `category`, `category_label`, `payment_method`, `notes`, `delivery_id`, `delivery` (`{ id, date }` o `null`), `user` (`{ id, name }` o `null`), `created_at`.
 
@@ -103,7 +114,7 @@ Política: `App\Policies\ExpensePolicy`. Regla de cierre: con el reparto `closed
 ## Neto y dashboard
 
 - Neto del reparto: `totals.net = cobrado − SUM(expenses.amount del reparto)` (`Delivery::getExpensesTotalAttribute`, `DeliveryResource::totals`).
-- Dashboard de finanzas: `FinanceDashboardService::expensesTotal($from, $to, $filters)` suma `expenses.amount` por `expenses.date`. Incluye gastos generales. Con filtro `owner_user_id`, solo cuentan los gastos de repartos de ese encargado (los generales no tienen encargado). Hoy `dashboard()` no devuelve gastos; el método queda público para los totales por mes.
+- Dashboard de finanzas: `FinanceDashboardService::expensesTotal($from, $to, $filters)` delega en `Expense::totalAmount` (suma `expenses.amount` por `expenses.date`, sin duplicar la query de `finance/expenses`). Incluye gastos generales. Con filtro `owner_user_id`, solo cuentan los gastos de repartos de ese encargado (los generales no tienen encargado). Hoy `dashboard()` no devuelve gastos; el método queda público para los totales por mes.
 
 ## Compatibilidad de `expenses_amount`
 
@@ -116,9 +127,23 @@ Política: `App\Policies\ExpensePolicy`. Regla de cierre: con el reparto `closed
 
 `database/migrations/2026_12_11_100001_migrate_delivery_expenses_amount_to_expenses.php` (migración de Laravel con Eloquent, por lotes de 500):
 
-- Cada `deliveries.expenses_amount > 0` crea un gasto: `category = other`, `payment_method = cash`, `date = delivery_date`, `amount = expenses_amount`, `notes = expenses_notes` (null si vacío), `delivery_id = id`, `user_id = owner_user_id` (el encargado; la columna no guarda quién cargó el monto).
+- Cada `deliveries.expenses_amount > 0` crea un gasto: `category` según la nota (tabla abajo; `other` si no coincide), `payment_method = cash`, `date = delivery_date`, `amount = expenses_amount`, `notes = expenses_notes` (null si vacío), `delivery_id = id`, `user_id = owner_user_id` (el encargado; la columna no guarda quién cargó el monto).
 - **Idempotente**: un reparto que ya tiene algún gasto en `expenses` se saltea. Correrla dos veces no duplica.
 - `down()` es no-op. Para deshacer el esquema, el `down()` de la migración de creación borra la tabla.
+
+### Categoría al copiar
+
+La categoría sale de la nota guardada del gasto (`expenses.notes`, ya recortada). Comparación **exacta tras `LOWER(TRIM())`**: el collation de MySQL (`utf8mb4_unicode_ci`) ignora mayúsculas **y acentos**, así que la comparación se hace en PHP (`MigrateDeliveryExpensesAmountToExpenses::categoryForNotes`): solo se recortan espacios (como `TRIM`) y se pasa a minúsculas UTF-8 (como `LOWER`); después, igualdad estricta. Sin `LIKE`. Así `náfta` no matchea `nafta`, y un tab o un doble espacio interno no matchea. Notas que no están en la lista quedan en `other`; los mixtos que no están en la lista los parte el dueño a mano.
+
+| Categoría | Notas |
+|---|---|
+| `fuel` | `gas`, `gas fiorino`, `nafta`, `nafta fiorino`, `combustible`, `30 nafta 21 gas`, `20 nafta 13.2 gas`, `gas 19400, nafta 20000`, `9600 gas hoy, 30000 nafta hoy, 16300 gas viernes`, `nafta moto, gas fiorino, nafta fiorino` |
+| `vehicle_maintenance` | `gomeria fiorino`, `parche fiorino`, `aire gomas`, `liquido frenos`, `oblea ema` |
+| `tolls` | `peaje` |
+| `travel` | `gatorade`, `yogurt emi` |
+
+- Gastos generales (sin reparto) no pasan por esta migración: quedan con `category` cargada por el usuario, o `other`.
+- Si el reparto original tenía espacios o tabs al inicio, la nota se recorta antes de guardarse (`trim()` de PHP en la copia), y la categoría se calcula sobre esa nota ya recortada.
 
 ## Control antes y después de migrar
 
