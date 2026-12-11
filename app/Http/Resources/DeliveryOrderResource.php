@@ -7,6 +7,31 @@ use Illuminate\Http\Resources\Json\JsonResource;
 class DeliveryOrderResource extends JsonResource
 {
     /**
+     * Cliente del pedido. `previous_balance` solo viaja cuando el reparto lo calculó
+     * (GET /deliveries/{id}, ver DeliveryPreviousBalanceService).
+     *
+     * @param \App\Models\Customer $customer
+     * @return array
+     */
+    protected function customerPayload($customer): array
+    {
+        $payload = [
+            'id' => $customer->id,
+            'name' => $customer->name,
+            'address' => $customer->address,
+            'cellphone' => $customer->cellphone,
+            'current_balance' => (float) ($customer->current_balance ?? 0),
+            'neighborhood' => optional($customer->neighborhood)->name,
+            'zone' => optional(optional($customer->neighborhood)->zone)->name,
+        ];
+        if (array_key_exists('previous_balance', $customer->getAttributes())) {
+            $payload['previous_balance'] = (float) $customer->getAttribute('previous_balance');
+        }
+
+        return $payload;
+    }
+
+    /**
      * Transform the resource into an array.
      *
      * @param  \Illuminate\Http\Request  $request
@@ -23,15 +48,7 @@ class DeliveryOrderResource extends JsonResource
                     'id' => $this->order->id,
                     'date' => $this->order->date,
                     'total' => $this->order->total,
-                    'customer' => $this->order->relationLoaded('customer') && $this->order->customer ? [
-                        'id' => $this->order->customer->id,
-                        'name' => $this->order->customer->name,
-                        'address' => $this->order->customer->address,
-                        'cellphone' => $this->order->customer->cellphone,
-                        'current_balance' => (float) ($this->order->customer->current_balance ?? 0),
-                        'neighborhood' => optional($this->order->customer->neighborhood)->name,
-                        'zone' => optional(optional($this->order->customer->neighborhood)->zone)->name,
-                    ] : null,
+                    'customer' => $this->order->relationLoaded('customer') && $this->order->customer ? $this->customerPayload($this->order->customer) : null,
                 ] : null;
             }),
             'sequence' => $this->sequence,

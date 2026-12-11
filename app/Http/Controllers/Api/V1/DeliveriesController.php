@@ -9,6 +9,7 @@ use App\Models\Enums\AccountEntryType;
 use App\Models\Enums\DeliveryOrderStatus;
 use App\Models\Enums\DeliveryStatus;
 use App\Models\Order;
+use App\Services\DeliveryPreviousBalanceService;
 use App\Services\DeliveryService;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\DeliveryStoreRequest;
@@ -121,6 +122,8 @@ class DeliveriesController extends Controller
         $delivery->setRelation('accountEntries', $accountEntries);
         // Todos los asientos son de este reparto: contexto sin queries extra (N+1).
         AccountEntrySourceHelper::rememberDelivery($delivery, $deliveryOrderIds);
+        // previous_balance de cada order.customer: una query agrupada para todos los clientes.
+        app(DeliveryPreviousBalanceService::class)->attachToDelivery($delivery);
 
         return (new DeliveryResource($delivery))->response()->setStatusCode(200);
     }

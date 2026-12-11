@@ -25,7 +25,7 @@ class DeliveryLedgerService
      * finalización/cierre. Se fija a mediodía para que un desfase de timezone
      * no corra el día al mostrarla. Fallback a finished_at/now() sin delivery_date.
      */
-    private function occurredAtFor(Delivery $delivery)
+    public static function occurredAtFor(Delivery $delivery)
     {
         if ($delivery->delivery_date) {
             return $delivery->delivery_date->copy()->setTime(12, 0, 0);
