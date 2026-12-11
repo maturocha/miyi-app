@@ -39,6 +39,7 @@ Hoy el sistema son dos repos y dos lenguajes, y cada uno se despliega en un luga
 2. **Aislamiento:** una instancia por cliente. Cada cliente tiene su contenedor, su base, su `.env`, su subdominio y sus backups, y todos usan la misma imagen y el mismo código.
 3. **Base de datos:** se mantiene MariaDB. PostgreSQL queda fuera del plan.
 4. **IA:** las capacidades del negocio son acciones de dominio de Laravel y se exponen como herramientas en un servidor MCP. Las usan el dueño desde Claude, el equipo y el agente de WhatsApp, siempre limitadas a la instancia del cliente. Las reglas de negocio (descuento máximo, crédito, stock) viven en esas acciones, no en el prompt.
+5. **El código no sabe de qué cliente es:** nada de Miyi queda escrito en el código. El nombre, la tienda, las categorías, los medios de pago y los roles van por configuración. Los datos propios de cada cliente se cargan con comandos que corren una sola vez, no con migraciones.
 6. **Agente de ventas: MVP en Laravel, Python cuando haga falta.** El MVP usa el Laravel AI SDK dentro del monolito. Para que pasar a Python sea reescribir solo la orquestación:
    - las herramientas del agente son las mismas acciones de dominio que expone el MCP;
    - la orquestación (prompt, loop, elección de herramientas) vive en un módulo propio (`app/Agents/Sales`);
@@ -47,7 +48,6 @@ Hoy el sistema son dos repos y dos lenguajes, y cada uno se despliega en un luga
    - WhatsApp entra por un webhook de Laravel que le pasa el mensaje al agente.
 
    Se pasa a un servicio en Python (FastAPI con LangGraph o Pydantic AI, consumiendo el MCP de Laravel) cuando aparezca alguna de estas: flujos con muchas ramas o aprobación humana que en Laravel cueste seguir, recomendaciones o predicción de recompra con ML, evaluaciones automáticas a escala, o una limitación concreta del Laravel AI SDK.
-5. **El código no sabe de qué cliente es:** nada de Miyi queda escrito en el código. El nombre, la tienda, las categorías, los medios de pago y los roles van por configuración. Los datos propios de cada cliente se cargan con comandos que corren una sola vez, no con migraciones.
 
 ## Alternativas descartadas
 
