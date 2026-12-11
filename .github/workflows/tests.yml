@@ -1,0 +1,67 @@
+name: tests
+
+on:
+  pull_request:
+  push:
+    branches: [master]
+
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  mariadb:
+    name: PHPUnit contra MariaDB 10.5 (PHP 7.4)
+    runs-on: ubuntu-22.04
+    services:
+      mariadb:
+        image: mariadb:10.5
+        env:
+          MYSQL_ROOT_PASSWORD: ci_root
+          MYSQL_DATABASE: miyi_test
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -uroot -pci_root --silent"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=20
+    env:
+      DB_HOST: 127.0.0.1
+      DB_PORT: 3306
+      DB_USERNAME: root
+      DB_PASSWORD: ci_root
+      MYSQL_PWD: ci_root
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Instalar PHP 7.4
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '7.4'
+          extensions: bcmath, exif, gd, mbstring, pdo_mysql, zip
+          coverage: none
+          tools: composer:2.2
+
+      - name: Caché de Composer
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/composer
+          key: composer-php74-${{ hashFiles('composer.lock') }}
+
+      - name: Dependencias
+        run: |
+          cp .env.example .env
+          composer install --no-interaction --prefer-dist --no-progress
+
+      - name: Migrar base vacía (esquema completo)
+        run: |
+          mysql -h 127.0.0.1 -uroot -e "CREATE DATABASE miyi_schema_check CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci"
+          DB_DATABASE=miyi_schema_check php artisan migrate --force
+          if DB_DATABASE=miyi_schema_check php artisan migrate:status | grep -q Pending; then
+            echo "Quedan migraciones pendientes después de migrar una base vacía"
+            exit 1
+          fi
+
+      - name: Suite PHPUnit contra MariaDB
+        run: vendor/bin/phpunit -c phpunit.mariadb.xml

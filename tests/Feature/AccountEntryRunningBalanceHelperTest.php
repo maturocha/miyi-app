@@ -144,8 +144,11 @@ class AccountEntryRunningBalanceHelperTest extends TestCase
         DB::disableQueryLog();
 
         $this->assertCount(2, $queries, 'Una consulta por cliente presente en el lote');
+        // Las comillas dependen del driver (" en SQLite, ` en MySQL): se arma el esperado con la gramática.
+        $grammar = DB::getQueryGrammar();
+        $expected = 'select '.$grammar->columnize(['id', 'direction', 'amount']).' from '.$grammar->wrapTable('account_entries');
         foreach ($queries as $query) {
-            $this->assertStringContainsString('select "id", "direction", "amount" from "account_entries"', $query['query']);
+            $this->assertStringContainsString($expected, $query['query']);
         }
         $this->assertSame(20.0, $entries->where('customer_id', $a)->last()->running_balance);
         $this->assertSame(-20.0, $entries->where('customer_id', $b)->last()->running_balance);
