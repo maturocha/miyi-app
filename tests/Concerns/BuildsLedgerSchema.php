@@ -113,6 +113,8 @@ trait BuildsLedgerSchema
         $this->runMigration('2026_02_07_100000_create_deliveries_table.php', 'CreateDeliveriesTable');
         $this->runMigration('2026_02_07_100001_create_delivery_orders_table.php', 'CreateDeliveryOrdersTable');
         $this->runMigration('2026_02_23_100003_create_delivery_order_payments_table.php', 'CreateDeliveryOrderPaymentsTable');
+        // GET /deliveries/{id} y el listado leen gastos: la tabla va con los repartos.
+        $this->buildExpensesSchema();
     }
 
     /**
@@ -255,6 +257,14 @@ trait BuildsLedgerSchema
     {
         $this->runMigration('2026_02_07_100002_add_status_to_orders_table.php', 'AddStatusToOrdersTable');
         $this->runMigration('2026_12_06_100000_add_cost_unit_to_order_details_table.php', 'AddCostUnitToOrderDetailsTable');
+    }
+
+    /**
+     * Tabla expenses con su migración real (requiere buildDeliverySchema antes).
+     */
+    protected function buildExpensesSchema(): void
+    {
+        $this->runMigration('2026_12_11_100000_create_expenses_table.php', 'CreateExpensesTable');
     }
 
     protected function runMigration(string $file, string $class): void

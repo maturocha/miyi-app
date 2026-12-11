@@ -119,6 +119,9 @@ class DeliveriesController extends Controller
             ->orderByDesc('occurred_at')
             ->get();
         $delivery->setRelation('accountEntries', $accountEntries);
+        $delivery->load(['expenses.user:id,name']);
+        // Los gastos son de este reparto: sin query extra por gasto.
+        $delivery->expenses->each->setRelation('delivery', $delivery);
         // Todos los asientos son de este reparto: contexto sin queries extra (N+1).
         AccountEntrySourceHelper::rememberDelivery($delivery, $deliveryOrderIds);
         $this->attachPreviousBalances($delivery);
@@ -383,7 +386,9 @@ class DeliveriesController extends Controller
     }
 
     /**
-     * Update delivery expenses.
+     * PUT /deliveries/{id}/expenses: retirado. Los gastos viven en la tabla expenses;
+     * usar POST/PUT/DELETE /expenses. Se responde 410 en vez de escribir la columna
+     * legacy, que ya no es la fuente del neto.
      *
      * @param Request $request
      * @param int $id
@@ -391,28 +396,10 @@ class DeliveriesController extends Controller
      */
     public function updateExpenses(Request $request, $id): JsonResponse
     {
-        $delivery = Delivery::findOrFail($id);
-        $this->authorize('updateExpenses', $delivery);
-
-        $request->validate([
-            'expenses_amount' => 'required|numeric|min:0|max:999999.99',
-            'expenses_notes' => 'nullable|string|max:2000',
-        ]);
-
-        $this->deliveryService->updateExpenses(
-            $delivery,
-            $request->input('expenses_amount'),
-            $request->input('expenses_notes')
-        );
-
-        $fresh = $this->deliveryService->loadForOperationResponse((int) $delivery->id);
-
         return response()->json([
-            'success' => true,
-            'message' => 'Gastos actualizados correctamente.',
-            'expenses_amount' => (float) ($fresh->expenses_amount ?? 0),
-            'totals' => (new DeliveryResource($fresh))->totals(),
-        ]);
+            'success' => false,
+            'message' => 'Endpoint retirado: registrá los gastos con POST/PUT/DELETE /expenses (delivery_id = reparto).',
+        ], 410);
     }
 
     /**
@@ -549,6 +536,11 @@ class DeliveriesController extends Controller
             . ' AND ae.type = ? AND apm.amount > 0)'
             . ') as collected_total';
 
+        // Gastos del reparto (tabla expenses), sumados en la misma query del listado.
+        $expensesSubquery = DB::table('expenses')
+            ->selectRaw('COALESCE(SUM(expenses.amount), 0)')
+            ->whereColumn('expenses.delivery_id', 'deliveries.id');
+
         $salesSubquery = DB::table('delivery_orders')
             ->join('orders', 'delivery_orders.order_id', '=', 'orders.id')
             ->selectRaw('COALESCE(SUM(orders.total), 0)')
@@ -565,6 +557,7 @@ class DeliveriesController extends Controller
             ])
             ->addSelect([
                 'orders_sales_total' => $salesSubquery,
+                'expenses_total' => $expensesSubquery,
             ])
             ->selectRaw($collectedSql, [AccountEntryType::PAYMENT])
             ->when(!in_array($user->role_id, [1, 4]), function ($query) use ($user) {

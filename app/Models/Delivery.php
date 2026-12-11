@@ -21,8 +21,6 @@ class Delivery extends Model
         'owner_user_id',
         'started_at',
         'finished_at',
-        'expenses_amount',
-        'expenses_notes',
         'notes',
     ];
 
@@ -33,7 +31,7 @@ class Delivery extends Model
         'expenses_amount' => 'decimal:2',
     ];
 
-    protected $appends = ['totals'];
+    protected $appends = ['totals', 'expenses_amount'];
 
     /**
      * Get the user (owner) that owns the delivery.
@@ -84,11 +82,41 @@ class Delivery extends Model
     }
 
     /**
+     * Gastos del reparto (módulo de gastos). Fuente de verdad: tabla expenses.
+     */
+    public function expenses(): HasMany
+    {
+        return $this->hasMany(Expense::class, 'delivery_id')->orderBy('date')->orderBy('id');
+    }
+
+    /**
+     * Total de gastos del reparto: SUM(expenses.amount).
+     * Usa `expenses_total` del select cuando viene (listado), si no consulta.
+     */
+    public function getExpensesTotalAttribute(): float
+    {
+        if (isset($this->attributes['expenses_total'])) {
+            return (float) $this->attributes['expenses_total'];
+        }
+
+        return round((float) Expense::query()->where('delivery_id', $this->id)->sum('amount'), 2);
+    }
+
+    /**
+     * Compatibilidad: `expenses_amount` ya no es la columna sino el total de la tabla
+     * expenses (ver getExpensesTotalAttribute). La columna queda intacta en la base.
+     */
+    public function getExpensesAmountAttribute(): float
+    {
+        return $this->expenses_total;
+    }
+
+    /**
      * Get net amount (collected - expenses).
      */
     public function getNetAmountAttribute(): float
     {
-        return $this->getTotalCollectedAttribute() - ($this->expenses_amount ?? 0);
+        return $this->getTotalCollectedAttribute() - $this->expenses_total;
     }
 
     /**
@@ -100,7 +128,7 @@ class Delivery extends Model
         $collected = isset($this->attributes['collected_total'])
             ? (float) $this->attributes['collected_total']
             : $this->getTotalCollectedAttribute();
-        $expenses = (float) ($this->expenses_amount ?? 0);
+        $expenses = $this->expenses_total;
 
         $totals = [
             'collected' => $collected,

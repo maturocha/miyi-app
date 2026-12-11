@@ -603,22 +603,6 @@ class DeliveryService
     }
 
     /**
-     * Update delivery expenses.
-     *
-     * @param Delivery $delivery
-     * @param float $amount
-     * @param string|null $notes
-     * @return void
-     */
-    public function updateExpenses(Delivery $delivery, float $amount, ?string $notes = null): void
-    {
-        $delivery->update([
-            'expenses_amount' => $amount,
-            'expenses_notes' => $notes,
-        ]);
-    }
-
-    /**
      * Relee el reparto con lo necesario para armar `totals` (DeliveryResource::totals)
      * y el elemento de `orders` tras una escritura de operar. Se llama después del
      * commit: refleja lo que hay en la DB (incluidas escrituras de otros choferes),

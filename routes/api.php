@@ -137,6 +137,14 @@ Route::namespace('Api')->name('api.')->group(function () {
                 Route::post('deliveries/{delivery}/finish', 'DeliveriesController@finish');
                 Route::post('deliveries/{delivery}/close', 'DeliveriesController@close');
 
+                // Módulo de gastos v1 (docs/module/gastos/index.md)
+                Route::get('expense-categories', 'ExpensesController@categories');
+                Route::get('expenses', 'ExpensesController@index');
+                Route::post('expenses', 'ExpensesController@store');
+                Route::put('expenses/{expense}', 'ExpensesController@update');
+                Route::delete('expenses/{expense}', 'ExpensesController@destroy');
+                Route::get('analytics/expenses', 'ExpenseAnalyticsController@index');
+
             });
         });
     });

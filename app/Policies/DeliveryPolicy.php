@@ -127,17 +127,4 @@ class DeliveryPolicy
         // Admin/administración puede actualizar siempre
         return in_array($user->role_id, self::privilegedRoles());
     }
-
-    /**
-     * Determine if the user can update expenses of the delivery.
-     */
-    public function updateExpenses(User $user, Delivery $delivery)
-    {
-        // Si IN_PROGRESS: repartidor (owner) puede actualizar gastos
-        if ($delivery->status === DeliveryStatus::IN_PROGRESS && $delivery->owner_user_id === $user->id) {
-            return true;
-        }
-        // Admin/administración puede actualizar siempre
-        return in_array($user->role_id, self::privilegedRoles());
-    }
 }

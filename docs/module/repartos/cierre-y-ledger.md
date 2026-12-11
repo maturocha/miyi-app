@@ -66,8 +66,10 @@ Misma fórmula en el detalle (`Delivery::collectedByPaymentMethod`) y en el list
 cobrado = Σ delivery_order_payments.amount (> 0)
         + Σ delivery_orders.collected_amount de filas SIN líneas y con payment_method (legacy)
         + Σ líneas de cobros extra (account_entries source_type='delivery', type='payment')
-neto    = cobrado − expenses_amount
+neto    = cobrado − expenses_total        (expenses_total = SUM(expenses.amount) del reparto)
 ```
+
+`expenses_amount` en la respuesta es igual a `expenses_total` (compatibilidad). La columna `deliveries.expenses_amount` ya no es la fuente: ver [gastos](../gastos/index.md).
 
 ## Pedidos en varios repartos
 

@@ -26,7 +26,7 @@ Pasos:
 
 `PUT /deliveries/{id}` — solo en `not_started` (policy `update`).
 
-- Actualiza `delivery_date`, `owner_user_id`, `notes`, `expenses_*`. Ignora `status`.
+- Actualiza `delivery_date`, `owner_user_id`, `notes`. Ignora `status` y `expenses_*` (los gastos viven en `expenses`, ver [gastos](../gastos/index.md)).
 - Si viene `orders[]`, `syncOrders` deja el reparto **exactamente** con esos pedidos:
   - Los que ya no están se desasocian; si estaban `assigned_to_delivery` vuelven a `ready_to_ship`.
   - Los nuevos se validan contra otros repartos y pasan a `assigned_to_delivery`.

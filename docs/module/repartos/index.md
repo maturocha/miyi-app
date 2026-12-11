@@ -28,7 +28,8 @@ deliveries (reparto)
 
 | Tabla | Columnas clave |
 |---|---|
-| `deliveries` | `status`, `delivery_date`, `owner_user_id` (encargado), `started_at`, `finished_at`, `expenses_amount`, `expenses_notes`, `notes` |
+| `deliveries` | `status`, `delivery_date`, `owner_user_id` (encargado), `started_at`, `finished_at`, `expenses_amount` (legacy, ya no se escribe), `expenses_notes` (legacy), `notes` |
+| `expenses` | `delivery_id` (nullable, cascade), `date`, `amount`, `category`, `payment_method`, `notes`, `user_id`. Gastos de los repartos; ver [gastos](../gastos/index.md) |
 | `delivery_orders` | `delivery_id`, `order_id` (único por reparto), `sequence`, `delivery_status`, `collected_amount`, `payment_method`, `payment_reference`, `observations`, `failure_reason`, `delivered_at` |
 | `delivery_order_payments` | `delivery_order_id` (cascade), `payment_method`, `amount`, `payment_reference` |
 
@@ -69,7 +70,7 @@ Todos bajo `/api/v1`, con `auth:api`.
 | POST | `/deliveries/{id}/orders` | Agregar un pedido | [armado](armado.md) |
 | POST | `/deliveries/{id}/add-pending-orders` | Agregar pendientes de una zona y fecha | [armado](armado.md) |
 | PUT | `/deliveries/{id}/orders/{orderId}` | Operar un pedido (estado, cobro) | [operar](operar.md) |
-| PUT | `/deliveries/{id}/expenses` | Gastos del reparto | [operar](operar.md) |
+| PUT | `/deliveries/{id}/expenses` | **Retirado (410)**. Gastos: `POST/PUT/DELETE /expenses` | [gastos](../gastos/index.md) |
 | POST | `/deliveries/{id}/start` | Iniciar | [ciclo](ciclo-de-vida.md) |
 | POST | `/deliveries/{id}/finish` | Finalizar | [cierre](cierre-y-ledger.md) |
 | POST | `/deliveries/{id}/close` | Cerrar | [cierre](cierre-y-ledger.md) |

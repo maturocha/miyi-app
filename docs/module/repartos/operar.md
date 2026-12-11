@@ -53,6 +53,8 @@ Edición: `PATCH /account-entries/{id}`. Si se envían `lines`, se reemplazan en
 
 ## Gastos
 
-`PUT /deliveries/{id}/expenses` `{ amount, notes }` → guarda `expenses_amount` y `expenses_notes`.
+Los gastos se registran en el módulo de gastos: `POST /expenses` con `delivery_id`, y se editan o borran con `PUT` / `DELETE /expenses/{id}`. Ver [gastos](../gastos/index.md).
 
-Permitido al encargado con el reparto en curso, y a los privilegiados **en cualquier estado, incluso cerrado**. Los gastos **no** generan movimientos en cuenta corriente; solo afectan `totals.net = collected - expenses`.
+`PUT /deliveries/{id}/expenses` está retirado y responde **410**. Ya no escribe en `deliveries.expenses_amount`.
+
+Permisos sobre un gasto de reparto: al encargado con el reparto en curso y a los privilegiados mientras el reparto **no esté cerrado**. Con el reparto **cerrado**, solo el admin. Los gastos **no** generan movimientos en cuenta corriente; solo afectan `totals.net = collected - expenses`, donde `expenses` = `SUM(expenses.amount)` del reparto.
