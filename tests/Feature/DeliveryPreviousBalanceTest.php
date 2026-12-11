@@ -15,7 +15,7 @@ use Tests\TestCase;
 /**
  * GET /api/v1/deliveries/{id} expone order.customer.previous_balance: el saldo
  * del cliente antes del reparto (movimientos validated con occurred_at < corte,
- * sin los del propio reparto). Ver DeliveryPreviousBalanceService.
+ * sin los del propio reparto). Ver Delivery::previousBalancesByCustomer.
  */
 class DeliveryPreviousBalanceTest extends TestCase
 {

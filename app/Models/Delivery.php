@@ -2,7 +2,11 @@
 
 namespace App\Models;
 
+use App\Models\Enums\AccountEntryDirection;
 use App\Models\Enums\AccountEntryType;
+use App\Models\Enums\AccountEntryValidationStatus;
+use App\Models\Enums\DeliveryOrderStatus;
+use App\Services\DeliveryLedgerService;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
@@ -312,5 +316,77 @@ class Delivery extends Model
         }
 
         return $combined;
+    }
+
+    /**
+     * Saldo previo de cada cliente del reparto: [customer_id => float] (positivo = deuda, negativo = a favor).
+     *
+     * Suma de los movimientos `validated` del cliente con occurred_at < corte
+     * (DeliveryLedgerService::occurredAtFor), excluyendo los movimientos del propio reparto:
+     *   - cargos `orders` de sus pedidos entregados,
+     *   - cobros `delivery_orders` de sus filas de pedido,
+     *   - cobros extra `delivery` con source_id = este reparto.
+     *
+     * Signo igual al de customers.current_balance (débito +monto, crédito −monto).
+     * En lote: una sola query agrupada por customer_id para todos los clientes del reparto.
+     *
+     * @return array<int, float>
+     */
+    public function previousBalancesByCustomer(): array
+    {
+        $this->loadMissing('deliveryOrders.order');
+
+        $deliveryOrderIds = [];
+        $deliveredOrderIds = [];
+        $customerIds = [];
+        foreach ($this->deliveryOrders as $deliveryOrder) {
+            $deliveryOrderIds[] = (int) $deliveryOrder->id;
+            if ($deliveryOrder->delivery_status === DeliveryOrderStatus::DELIVERED) {
+                $deliveredOrderIds[] = (int) $deliveryOrder->order_id;
+            }
+            if ($deliveryOrder->order) {
+                $customerIds[] = (int) $deliveryOrder->order->id_customer;
+            }
+        }
+
+        $customerIds = array_values(array_unique($customerIds));
+        $result = array_fill_keys($customerIds, 0.0);
+        if (empty($customerIds)) {
+            return $result;
+        }
+
+        $cutoff = DeliveryLedgerService::occurredAtFor($this)->toDateTimeString();
+
+        $rows = AccountEntry::query()
+            ->select('customer_id', DB::raw(
+                'SUM(CASE WHEN direction = \'' . AccountEntryDirection::DEBIT . '\' THEN amount ELSE -amount END) AS balance'
+            ))
+            ->whereIn('customer_id', $customerIds)
+            ->where('validation_status', AccountEntryValidationStatus::VALIDATED)
+            ->where('occurred_at', '<', $cutoff)
+            ->where(function ($q) {
+                // NOT (source_type = 'delivery' AND source_id = reparto)
+                $q->where('source_type', '<>', 'delivery')
+                    ->orWhere('source_id', '<>', (int) $this->id);
+            })
+            ->where(function ($q) use ($deliveryOrderIds) {
+                // NOT (source_type = 'delivery_orders' AND source_id IN filas del reparto)
+                $q->where('source_type', '<>', 'delivery_orders')
+                    ->orWhereNotIn('source_id', $deliveryOrderIds);
+            })
+            ->where(function ($q) use ($deliveredOrderIds) {
+                // NOT (source_type = 'orders' AND source_id IN pedidos entregados en el reparto)
+                $q->where('source_type', '<>', 'orders')
+                    ->orWhereNotIn('source_id', $deliveredOrderIds);
+            })
+            ->groupBy('customer_id')
+            ->get();
+
+        foreach ($rows as $row) {
+            // + 0.0: evita -0.0 cuando el saldo neto es cero.
+            $result[(int) $row->customer_id] = round((float) $row->balance, 2) + 0.0;
+        }
+
+        return $result;
     }
 }

@@ -8,7 +8,7 @@ class DeliveryOrderResource extends JsonResource
 {
     /**
      * Cliente del pedido. `previous_balance` solo viaja cuando el reparto lo calculó
-     * (GET /deliveries/{id}, ver DeliveryPreviousBalanceService).
+     * (GET /deliveries/{id}, ver Delivery::previousBalancesByCustomer).
      *
      * @param \App\Models\Customer $customer
      * @return array
