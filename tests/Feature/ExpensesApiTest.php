@@ -92,11 +92,28 @@ class ExpensesApiTest extends TestCase
         $response = $this->getJson('/api/v1/expense-categories');
 
         $response->assertOk();
-        $data = $response->json('data');
-        $this->assertCount(12, $data);
-        $this->assertSame(['key' => 'fuel', 'label' => 'Combustible'], $data[0]);
-        $this->assertSame('other', end($data)['key']);
-        $this->assertSame('Otros', end($data)['label']);
+        $this->assertSame([
+            ['key' => 'fuel', 'label' => 'Combustible'],
+            ['key' => 'tolls', 'label' => 'Peajes y cochera'],
+            ['key' => 'travel', 'label' => 'Viáticos'],
+            ['key' => 'vehicle_maintenance', 'label' => 'Mantenimiento de vehículos'],
+            ['key' => 'utilities', 'label' => 'Servicios (luz, internet, teléfono, agua)'],
+            ['key' => 'staff', 'label' => 'Personal (sueldos y changas)'],
+            ['key' => 'accounting', 'label' => 'Contador y honorarios'],
+            ['key' => 'software', 'label' => 'Sistemas y software'],
+            ['key' => 'taxes', 'label' => 'Impuestos (monotributo, IIBB, patentes)'],
+            ['key' => 'bank_fees', 'label' => 'Comisiones bancarias y Mercado Pago'],
+            ['key' => 'insurance', 'label' => 'Seguros'],
+            ['key' => 'supplies', 'label' => 'Insumos y embalaje'],
+            ['key' => 'other', 'label' => 'Otros'],
+        ], $response->json('data'));
+    }
+
+    public function test_store_rejects_the_removed_category_keys(): void
+    {
+        foreach (['rent', 'maintenance', 'salaries'] as $oldKey) {
+            $this->postJson('/api/v1/expenses', $this->payload(['category' => $oldKey]))->assertStatus(422);
+        }
     }
 
     public function test_admin_creates_general_expense_with_resource_shape(): void
@@ -183,10 +200,10 @@ class ExpensesApiTest extends TestCase
     {
         $expense = $this->createExpense(['amount' => 40, 'category' => 'other']);
 
-        $this->putJson('/api/v1/expenses/'.$expense->id, ['amount' => 75.25, 'category' => 'rent'])
+        $this->putJson('/api/v1/expenses/'.$expense->id, ['amount' => 75.25, 'category' => 'utilities'])
             ->assertOk()
             ->assertJsonPath('data.amount', 75.25)
-            ->assertJsonPath('data.category_label', 'Alquiler');
+            ->assertJsonPath('data.category_label', 'Servicios (luz, internet, teléfono, agua)');
 
         $this->putJson('/api/v1/expenses/'.$expense->id, ['amount' => 0])->assertStatus(422);
 
@@ -199,7 +216,7 @@ class ExpensesApiTest extends TestCase
         $this->createExpense(['date' => '2026-03-01', 'amount' => 10, 'category' => 'fuel']);
         $this->createExpense(['date' => '2026-03-02', 'amount' => 20, 'category' => 'fuel']);
         $this->createExpense(['date' => '2026-03-03', 'amount' => 30, 'category' => 'fuel']);
-        $this->createExpense(['date' => '2026-03-04', 'amount' => 40, 'category' => 'rent']);
+        $this->createExpense(['date' => '2026-03-04', 'amount' => 40, 'category' => 'utilities']);
         $this->createExpense(['date' => '2026-04-01', 'amount' => 500, 'category' => 'fuel']);
 
         $response = $this->getJson('/api/v1/expenses?from=2026-03-01&to=2026-03-31&category=fuel&per_page=2');

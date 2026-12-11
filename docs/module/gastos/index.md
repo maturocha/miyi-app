@@ -26,20 +26,25 @@ Relaciones: `Delivery::expenses()` (hasMany), `Expense::delivery()` y `Expense::
 
 La columna `expenses.category` es `string(50)`, **no** un enum de MySQL. Las keys válidas son las constantes de `App\Models\Enums\ExpenseCategory` (mismo criterio que `PaymentMethod`). Ese mismo listado alimenta `GET /expense-categories` y la validación (`Rule::in`). Sumar una categoría = agregar la constante, su label en `labels()`, y actualizar esta tabla. No hace falta migración.
 
+El orden de la tabla es el de `GET /expense-categories`. Pagos a proveedores no es una categoría: va en un módulo aparte.
+
 | key | Label |
 |---|---|
 | `fuel` | Combustible |
-| `tolls` | Peajes y estacionamiento |
+| `tolls` | Peajes y cochera |
 | `travel` | Viáticos |
-| `vehicle_maintenance` | Mantenimiento de vehículo |
-| `maintenance` | Mantenimiento (local y equipos) |
+| `vehicle_maintenance` | Mantenimiento de vehículos |
 | `utilities` | Servicios (luz, internet, teléfono, agua) |
-| `salaries` | Sueldos y jornales |
-| `rent` | Alquiler |
-| `taxes` | Impuestos y tasas |
-| `bank_fees` | Comisiones bancarias y de cobro |
+| `staff` | Personal (sueldos y changas) |
+| `accounting` | Contador y honorarios |
+| `software` | Sistemas y software |
+| `taxes` | Impuestos (monotributo, IIBB, patentes) |
+| `bank_fees` | Comisiones bancarias y Mercado Pago |
+| `insurance` | Seguros |
 | `supplies` | Insumos y embalaje |
 | `other` | Otros |
+
+Las keys `rent`, `maintenance` y `salaries` ya no existen: la API responde 422 si llegan. Todavía no corrió ninguna migración de gastos en producción, así que no hay filas con esas keys.
 
 ## Endpoints
 
@@ -65,7 +70,7 @@ Query: `from` y `to` (Y-m-d, obligatorios, `to >= from`, máximo 366 días inclu
   "meta": { "from": "2026-03-01", "to": "2026-04-30" },
   "total": 239.75,
   "by_category": [
-    { "key": "rent", "label": "Alquiler", "total": 100.0, "count": 1 },
+    { "key": "utilities", "label": "Servicios (luz, internet, teléfono, agua)", "total": 100.0, "count": 1 },
     { "key": "fuel", "label": "Combustible", "total": 85.5, "count": 2 }
   ],
   "by_month": [
@@ -119,6 +124,24 @@ Política: `App\Policies\ExpensePolicy`. Regla de cierre: con el reparto `closed
 - Cada `deliveries.expenses_amount > 0` crea un gasto: `category = other`, `payment_method = cash`, `date = delivery_date`, `amount = expenses_amount`, `notes = expenses_notes` (null si vacío), `delivery_id = id`, `user_id = owner_user_id` (el encargado; la columna no guarda quién cargó el monto).
 - **Idempotente**: un reparto que ya tiene algún gasto en `expenses` se saltea. Correrla dos veces no duplica.
 - `down()` es no-op. Para deshacer el esquema, el `down()` de la migración de creación borra la tabla.
+
+### Reclasificación de los gastos migrados
+
+`database/migrations/2026_12_11_100002_reclassify_migrated_delivery_expenses.php` (Eloquent, `chunkById` de 500). Corre después de la de arriba y reclasifica las filas que quedaron en `other` según la nota.
+
+Toca solo filas con **`category = other`**, **`delivery_id` no null** y **`LOWER(TRIM(notes))` igual a una nota de la lista** (igualdad exacta, sin `LIKE`):
+
+| Categoría | Notas |
+|---|---|
+| `fuel` | `gas`, `gas fiorino`, `nafta`, `nafta fiorino`, `combustible`, `30 nafta 21 gas`, `20 nafta 13.2 gas`, `gas 19400, nafta 20000`, `9600 gas hoy, 30000 nafta hoy, 16300 gas viernes`, `nafta moto, gas fiorino, nafta fiorino` |
+| `vehicle_maintenance` | `gomeria fiorino`, `parche fiorino`, `aire gomas`, `liquido frenos`, `oblea ema` |
+| `tolls` | `peaje` |
+| `travel` | `gatorade`, `yogurt emi` |
+
+- La comparación se hace en PHP, no en SQL: el collation de MySQL (`utf8mb4_unicode_ci`) ignora mayúsculas **y acentos**, y eso haría matchear `náfta` con `nafta`. En PHP solo se recortan espacios (como `TRIM`) y se pasa a minúsculas UTF-8 (como `LOWER`); después, igualdad estricta. Un tab o un doble espacio interno no matchea.
+- Gastos generales (`delivery_id` null), otras categorías y notas que no están en la lista quedan como estaban. Los mixtos que no están en la lista quedan en `other`: el dueño los parte a mano.
+- **Idempotente**: una fila reclasificada ya no es `other`, así que no vuelve a matchear.
+- `down()` vuelve a `other` solo lo que esta migración puede haber tocado: `delivery_id` no null, categoría `fuel` / `vehicle_maintenance` / `tolls` / `travel` y nota en la lista de esa categoría. No revierte gastos generales ni gastos de reparto cargados desde la app con otra nota. Un gasto cargado desde la app con una de esas notas exactas también vuelve a `other` si se corre el `down()`; no hay forma de distinguirlo.
 
 ## Control antes y después de migrar
 

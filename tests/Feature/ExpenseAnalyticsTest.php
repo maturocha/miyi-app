@@ -69,7 +69,7 @@ class ExpenseAnalyticsTest extends TestCase
     private function seedExpenses(): void
     {
         // Marzo 2026, general.
-        $this->expense('2026-03-01', 100.00, 'rent', 'transfer', null);
+        $this->expense('2026-03-01', 100.00, 'utilities', 'transfer', null);
         $this->expense('2026-03-15', 25.50, 'fuel', 'cash', null);
         // Marzo 2026, reparto A (dos gastos del mismo reparto).
         $this->expense('2026-03-10', 60.00, 'fuel', 'cash', $this->deliveryA);
@@ -77,7 +77,7 @@ class ExpenseAnalyticsTest extends TestCase
         // Abril 2026, reparto B.
         $this->expense('2026-04-02', 40.00, 'other', 'cash', $this->deliveryB);
         // Fuera de rango (febrero y mayo).
-        $this->expense('2026-02-28', 999.00, 'rent', 'cash', null);
+        $this->expense('2026-02-28', 999.00, 'utilities', 'cash', null);
         $this->expense('2026-05-01', 888.00, 'fuel', 'cash', $this->deliveryB);
     }
 
@@ -152,10 +152,10 @@ class ExpenseAnalyticsTest extends TestCase
         $this->assertSame(85.5, (float) $byKey['fuel']['total']);
         $this->assertSame(2, $byKey['fuel']['count']);
         $this->assertSame('Combustible', $byKey['fuel']['label']);
-        $this->assertSame('Alquiler', $byKey['rent']['label']);
-        $this->assertSame(100.0, (float) $byKey['rent']['total']);
+        $this->assertSame('Servicios (luz, internet, teléfono, agua)', $byKey['utilities']['label']);
+        $this->assertSame(100.0, (float) $byKey['utilities']['total']);
         // Ordenado de mayor a menor total.
-        $this->assertSame('rent', $json['by_category'][0]['key']);
+        $this->assertSame('utilities', $json['by_category'][0]['key']);
     }
 
     public function test_by_month_sums_to_total_in_ascending_order(): void
