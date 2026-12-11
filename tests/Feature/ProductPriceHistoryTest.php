@@ -213,9 +213,13 @@ class ProductPriceHistoryTest extends TestCase
 
     public function test_stock_rises_exactly_once_with_quantity_trigger_alive(): void
     {
-        // Equivalente SQLite de tr_update_stock (suma la cantidad de la línea).
-        DB::unprepared('CREATE TRIGGER tr_update_stock AFTER INSERT ON stock_details BEGIN
-            UPDATE products SET stock = stock + NEW.quantity WHERE id = NEW.id_product; END');
+        // Equivalente de tr_update_stock en el driver del test (suma la cantidad de la línea).
+        $trigger = DB::getDriverName() === 'sqlite'
+            ? 'CREATE TRIGGER tr_update_stock AFTER INSERT ON stock_details BEGIN
+            UPDATE products SET stock = stock + NEW.quantity WHERE id = NEW.id_product; END'
+            : 'CREATE TRIGGER tr_update_stock AFTER INSERT ON stock_details FOR EACH ROW
+            UPDATE products SET stock = stock + NEW.quantity WHERE id = NEW.id_product';
+        DB::unprepared($trigger);
         $id = $this->createProduct();
 
         $this->postStock([$this->inLine($id, 1100), $this->inLine($id, 1150, ['quantity' => 2])])->assertStatus(201);

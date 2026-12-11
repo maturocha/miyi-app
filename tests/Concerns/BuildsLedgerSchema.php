@@ -67,6 +67,8 @@ trait BuildsLedgerSchema
             // DOUBLE sin precisión, como en producción tras 2026_11_28_100000.
             $table->double('total_bruto')->default(0);
             $table->double('delivery_cost')->default(0);
+            // Columna base de producción (no está en las migraciones); la migración de status la ubica AFTER esta columna.
+            $table->enum('payment_method', ['deb', 'cred', 'trans', 'ef', 'mp', 'otro'])->nullable();
             $table->timestamps();
         });
 
