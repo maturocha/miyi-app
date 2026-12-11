@@ -9,10 +9,10 @@ use Tests\Concerns\BuildsLedgerSchema;
 use Tests\TestCase;
 
 /**
- * GET /analytics/expenses: rango por expenses.date, scope, y que las sumas por
+ * GET /finance/expenses: rango por expenses.date, scope, y que las sumas por
  * categoría, mes, medio de pago y scope den el mismo total.
  */
-class ExpenseAnalyticsTest extends TestCase
+class FinanceExpensesTest extends TestCase
 {
     use BuildsLedgerSchema;
 
@@ -81,9 +81,9 @@ class ExpenseAnalyticsTest extends TestCase
         $this->expense('2026-05-01', 888.00, 'fuel', 'cash', $this->deliveryB);
     }
 
-    private function analytics(string $query = ''): array
+    private function report(string $query = ''): array
     {
-        $response = $this->getJson('/api/v1/analytics/expenses?'.$query);
+        $response = $this->getJson('/api/v1/finance/expenses?'.$query);
         $response->assertOk();
 
         return $response->json();
@@ -91,16 +91,16 @@ class ExpenseAnalyticsTest extends TestCase
 
     public function test_total_only_counts_expenses_inside_the_date_range(): void
     {
-        $json = $this->analytics('from=2026-03-01&to=2026-03-31');
+        $json = $this->report('date_from=2026-03-01&date_to=2026-03-31');
 
         // 100 + 25.50 + 60 + 14.25 = 199.75 (no entran febrero ni mayo).
         $this->assertSame(199.75, (float) $json['total']);
-        $this->assertSame(['from' => '2026-03-01', 'to' => '2026-03-31'], $json['meta']);
+        $this->assertSame(['date_from' => '2026-03-01', 'date_to' => '2026-03-31'], $json['meta']);
     }
 
     public function test_range_bounds_are_inclusive_on_expense_date(): void
     {
-        $json = $this->analytics('from=2026-02-28&to=2026-03-01');
+        $json = $this->report('date_from=2026-02-28&date_to=2026-03-01');
 
         // 999 (2026-02-28) + 100 (2026-03-01).
         $this->assertSame(1099.0, (float) $json['total']);
@@ -108,7 +108,7 @@ class ExpenseAnalyticsTest extends TestCase
 
     public function test_by_scope_splits_general_and_delivery(): void
     {
-        $json = $this->analytics('from=2026-03-01&to=2026-04-30');
+        $json = $this->report('date_from=2026-03-01&date_to=2026-04-30');
 
         $this->assertSame(['general' => 125.5, 'delivery' => 114.25], [
             'general' => (float) $json['by_scope']['general'],
@@ -119,19 +119,19 @@ class ExpenseAnalyticsTest extends TestCase
 
     public function test_scope_filter_restricts_totals(): void
     {
-        $general = $this->analytics('from=2026-03-01&to=2026-04-30&scope=general');
+        $general = $this->report('date_from=2026-03-01&date_to=2026-04-30&scope=general');
         $this->assertSame(125.5, (float) $general['total']);
         $this->assertSame(0.0, (float) $general['by_scope']['delivery']);
         $this->assertSame(125.5, (float) $general['by_scope']['general']);
 
-        $delivery = $this->analytics('from=2026-03-01&to=2026-04-30&scope=delivery');
+        $delivery = $this->report('date_from=2026-03-01&date_to=2026-04-30&scope=delivery');
         $this->assertSame(114.25, (float) $delivery['total']);
         $this->assertSame(0.0, (float) $delivery['by_scope']['general']);
     }
 
     public function test_delivery_id_filter(): void
     {
-        $json = $this->analytics('from=2026-03-01&to=2026-04-30&delivery_id='.$this->deliveryA);
+        $json = $this->report('date_from=2026-03-01&date_to=2026-04-30&delivery_id='.$this->deliveryA);
 
         $this->assertSame(74.25, (float) $json['total']);
         $this->assertSame(0.0, (float) $json['by_scope']['general']);
@@ -139,7 +139,7 @@ class ExpenseAnalyticsTest extends TestCase
 
     public function test_by_category_sums_to_total_with_counts_and_labels(): void
     {
-        $json = $this->analytics('from=2026-03-01&to=2026-04-30');
+        $json = $this->report('date_from=2026-03-01&date_to=2026-04-30');
 
         $sum = 0.0;
         $byKey = [];
@@ -160,7 +160,7 @@ class ExpenseAnalyticsTest extends TestCase
 
     public function test_by_month_sums_to_total_in_ascending_order(): void
     {
-        $json = $this->analytics('from=2026-03-01&to=2026-04-30');
+        $json = $this->report('date_from=2026-03-01&date_to=2026-04-30');
 
         $this->assertSame([
             ['month' => '2026-03', 'total' => 199.75],
@@ -175,7 +175,7 @@ class ExpenseAnalyticsTest extends TestCase
 
     public function test_by_payment_method_sums_to_total(): void
     {
-        $json = $this->analytics('from=2026-03-01&to=2026-04-30');
+        $json = $this->report('date_from=2026-03-01&date_to=2026-04-30');
 
         $byKey = [];
         foreach ($json['by_payment_method'] as $row) {
@@ -192,7 +192,7 @@ class ExpenseAnalyticsTest extends TestCase
 
     public function test_empty_range_returns_zeroes_and_empty_breakdowns(): void
     {
-        $json = $this->analytics('from=2026-06-01&to=2026-06-30');
+        $json = $this->report('date_from=2026-06-01&date_to=2026-06-30');
 
         $this->assertSame(0.0, (float) $json['total']);
         $this->assertSame([], $json['by_category']);
@@ -206,28 +206,51 @@ class ExpenseAnalyticsTest extends TestCase
 
     public function test_validates_required_range_and_max_span(): void
     {
-        $this->getJson('/api/v1/analytics/expenses')->assertStatus(422);
-        $this->getJson('/api/v1/analytics/expenses?from=2026-03-10&to=2026-03-01')->assertStatus(422);
+        $this->getJson('/api/v1/finance/expenses')->assertStatus(422);
+        $this->getJson('/api/v1/finance/expenses?date_from=2026-03-10&date_to=2026-03-01')->assertStatus(422);
         // 366 días de diferencia = 367 inclusive: fuera del tope (365 de diferencia = 366 inclusive: permitido).
-        $this->getJson('/api/v1/analytics/expenses?from=2026-01-01&to=2027-01-02')->assertStatus(422);
-        $this->getJson('/api/v1/analytics/expenses?from=2026-01-01&to=2026-12-31')->assertOk();
-        $this->getJson('/api/v1/analytics/expenses?from=2026-01-01&to=2026-06-30&scope=bogus')->assertStatus(422);
+        $this->getJson('/api/v1/finance/expenses?date_from=2026-01-01&date_to=2027-01-02')->assertStatus(422);
+        $this->getJson('/api/v1/finance/expenses?date_from=2026-01-01&date_to=2026-12-31')->assertOk();
+        $this->getJson('/api/v1/finance/expenses?date_from=2026-01-01&date_to=2026-06-30&scope=bogus')->assertStatus(422);
+    }
+
+    public function test_response_shape_is_meta_total_breakdowns_and_scope(): void
+    {
+        $json = $this->report('date_from=2026-03-01&date_to=2026-03-31');
+
+        $this->assertSame(['meta', 'total', 'by_category', 'by_month', 'by_payment_method', 'by_scope'], array_keys($json));
+        $this->assertSame(['date_from' => '2026-03-01', 'date_to' => '2026-03-31'], $json['meta']);
+        $this->assertSame(['date_from', 'date_to'], array_keys($json['meta']));
+    }
+
+    public function test_old_analytics_route_is_removed(): void
+    {
+        $this->getJson('/api/v1/analytics/expenses?date_from=2026-03-01&date_to=2026-03-31')->assertStatus(404);
+    }
+
+    public function test_range_is_required_and_to_cannot_be_before_from(): void
+    {
+        $this->getJson('/api/v1/finance/expenses?date_from=2026-03-01')->assertStatus(422);
+        $this->getJson('/api/v1/finance/expenses?date_to=2026-03-01')->assertStatus(422);
+        $this->getJson('/api/v1/finance/expenses?date_from=2026-03-10&date_to=2026-03-01')
+            ->assertStatus(422)
+            ->assertJsonValidationErrors('date_to');
     }
 
     public function test_forbidden_for_repartidor_and_allowed_for_ventas(): void
     {
         $this->actingAs(User::findOrFail($this->owner), 'api');
-        $this->getJson('/api/v1/analytics/expenses?from=2026-03-01&to=2026-03-31')->assertStatus(403);
+        $this->getJson('/api/v1/finance/expenses?date_from=2026-03-01&date_to=2026-03-31')->assertStatus(403);
 
         $this->actingAs(User::findOrFail($this->createUser(2)), 'api');
-        $this->getJson('/api/v1/analytics/expenses?from=2026-03-01&to=2026-03-31')->assertOk();
+        $this->getJson('/api/v1/finance/expenses?date_from=2026-03-01&date_to=2026-03-31')->assertOk();
     }
 
     public function test_query_count_does_not_grow_with_the_number_of_expenses(): void
     {
         DB::flushQueryLog();
         DB::enableQueryLog();
-        $this->analytics('from=2026-03-01&to=2026-04-30');
+        $this->report('date_from=2026-03-01&date_to=2026-04-30');
         $small = count(DB::getQueryLog());
 
         for ($i = 0; $i < 30; $i++) {
@@ -235,7 +258,7 @@ class ExpenseAnalyticsTest extends TestCase
         }
 
         DB::flushQueryLog();
-        $this->analytics('from=2026-03-01&to=2026-04-30');
+        $this->report('date_from=2026-03-01&date_to=2026-04-30');
         $large = count(DB::getQueryLog());
         DB::disableQueryLog();
 

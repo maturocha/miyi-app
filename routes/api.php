@@ -117,6 +117,8 @@ Route::namespace('Api')->name('api.')->group(function () {
                 // Finance dashboard (new; does not modify existing endpoints)
                 Route::get('finance/dashboard', 'FinanceDashboardController@index');
                 Route::get('finance/dashboard/products', 'FinanceDashboardController@products');
+                // Totales de gastos del rango (módulo de gastos, docs/module/gastos/index.md)
+                Route::get('finance/expenses', 'FinanceDashboardController@expenses');
 
                 // Rentabilidad por producto (costo por línea): admin y administración.
                 Route::get('reports/profitability', 'ReportsController@profitability');
@@ -143,7 +145,6 @@ Route::namespace('Api')->name('api.')->group(function () {
                 Route::post('expenses', 'ExpensesController@store');
                 Route::put('expenses/{expense}', 'ExpensesController@update');
                 Route::delete('expenses/{expense}', 'ExpensesController@destroy');
-                Route::get('analytics/expenses', 'ExpenseAnalyticsController@index');
 
             });
         });

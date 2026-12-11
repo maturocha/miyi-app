@@ -271,4 +271,95 @@ class ExpenseDataMigrationTest extends TestCase
         $this->assertSame(100.0, round($service->expensesTotal('2026-05-01', '2026-05-31', ['owner_user_id' => $this->owner]), 2));
         $this->assertSame(60.0, round($service->expensesTotal('2026-05-01', '2026-05-31', ['owner_user_id' => $other]), 2));
     }
+
+    public function test_each_listed_note_is_copied_with_its_category(): void
+    {
+        $expected = [
+            'fuel' => [
+                'gas', 'gas fiorino', 'nafta', 'nafta fiorino', 'combustible', '30 nafta 21 gas',
+                '20 nafta 13.2 gas', 'gas 19400, nafta 20000', '9600 gas hoy, 30000 nafta hoy, 16300 gas viernes',
+                'nafta moto, gas fiorino, nafta fiorino',
+            ],
+            'vehicle_maintenance' => ['gomeria fiorino', 'parche fiorino', 'aire gomas', 'liquido frenos', 'oblea ema'],
+            'tolls' => ['peaje'],
+            'travel' => ['gatorade', 'yogurt emi'],
+        ];
+
+        $ids = [];
+        foreach ($expected as $category => $notes) {
+            foreach ($notes as $note) {
+                $ids[$note] = [$category, $this->delivery('2026-03-10', '10.00', $note)];
+            }
+        }
+
+        $this->runDataMigration();
+
+        foreach ($ids as $note => [$category, $deliveryId]) {
+            $this->assertSame($category, Expense::where('delivery_id', $deliveryId)->value('category'), 'nota: '.$note);
+        }
+    }
+
+    public function test_note_match_is_case_insensitive_and_trims_only_spaces_at_the_edges(): void
+    {
+        $upper = $this->delivery('2026-03-01', '10.00', 'NAFTA');
+        $padded = $this->delivery('2026-03-02', '10.00', '  Gomeria Fiorino  ');
+        $accent = $this->delivery('2026-03-03', '10.00', 'Náfta');
+        $innerSpaces = $this->delivery('2026-03-04', '10.00', 'nafta  fiorino');
+        $partial = $this->delivery('2026-03-05', '10.00', 'nafta y peaje');
+        $wildcard = $this->delivery('2026-03-06', '10.00', 'gas_');
+        $percent = $this->delivery('2026-03-07', '10.00', '%gas%');
+
+        $this->runDataMigration();
+
+        $this->assertSame('fuel', Expense::where('delivery_id', $upper)->value('category'));
+        $this->assertSame('vehicle_maintenance', Expense::where('delivery_id', $padded)->value('category'));
+        foreach ([$accent, $innerSpaces, $partial, $wildcard, $percent] as $deliveryId) {
+            $this->assertSame('other', Expense::where('delivery_id', $deliveryId)->value('category'), 'reparto '.$deliveryId);
+        }
+    }
+
+    public function test_expenses_without_notes_or_with_unlisted_notes_are_other(): void
+    {
+        $noNotes = $this->delivery('2026-03-01', '10.00', null);
+        $empty = $this->delivery('2026-03-02', '10.00', '   ');
+        $unlisted = $this->delivery('2026-03-03', '10.00', 'cargado a mano');
+
+        $this->runDataMigration();
+
+        $this->assertSame('other', Expense::where('delivery_id', $noNotes)->value('category'));
+        $this->assertSame('other', Expense::where('delivery_id', $empty)->value('category'));
+        $this->assertSame('other', Expense::where('delivery_id', $unlisted)->value('category'));
+    }
+
+    public function test_category_mapping_is_a_pure_function_of_the_stored_note(): void
+    {
+        $class = 'MigrateDeliveryExpensesAmountToExpenses';
+        require_once database_path('migrations/2026_12_11_100001_migrate_delivery_expenses_amount_to_expenses.php');
+
+        $this->assertSame('fuel', $class::categoryForNotes('Nafta'));
+        $this->assertSame('tolls', $class::categoryForNotes('peaje'));
+        $this->assertSame('other', $class::categoryForNotes(null));
+        $this->assertSame('other', $class::categoryForNotes('no existe'));
+    }
+
+    public function test_migrated_categories_do_not_change_the_net_or_the_monthly_totals(): void
+    {
+        $feb = $this->delivery('2026-02-10', '150.00', 'nafta', 'closed');
+        $this->delivery('2026-02-11', '20.00', 'otra cosa', 'closed');
+        $this->collect($feb, '500.00');
+
+        $oldNet = $this->oldNetByDelivery();
+        $oldMonthly = $this->oldExpensesByMonth();
+
+        $this->runDataMigration();
+
+        $this->assertSame('fuel', Expense::where('delivery_id', $feb)->value('category'));
+        foreach ($oldNet as $deliveryId => $expectedNet) {
+            $this->assertEquals($expectedNet, round(Delivery::findOrFail($deliveryId)->net_amount, 2));
+        }
+        foreach ($oldMonthly as $month => $expected) {
+            [$from, $to] = $this->monthRange($month);
+            $this->assertEquals($expected, round(app(FinanceDashboardService::class)->expensesTotal($from, $to, []), 2));
+        }
+    }
 }

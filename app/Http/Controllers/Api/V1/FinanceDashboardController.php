@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Controllers\Controller;
+use App\Models\Expense;
 use App\Services\FinanceDashboardService;
 use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
@@ -78,6 +79,39 @@ class FinanceDashboardController extends Controller
         ];
 
         return response()->json($this->service->productsBreakdown($filters));
+    }
+
+    /**
+     * GET finance/expenses: totales de gastos del rango por scope, categoría, mes y medio de pago.
+     * Mismos parámetros de rango que finance/dashboard (date_from, date_to). Permisos: los del
+     * controller (roles 1, 2, 4), que son los de ExpensePolicy::viewAny. Sin `data` envoltorio.
+     */
+    public function expenses(Request $request): JsonResponse
+    {
+        $data = $request->validate([
+            'date_from' => 'required|date_format:Y-m-d',
+            'date_to' => 'required|date_format:Y-m-d|after_or_equal:date_from',
+            'delivery_id' => 'nullable|integer',
+            'scope' => 'nullable|in:all,general,delivery',
+        ]);
+
+        if ($this->exceedsMaxRange($data['date_from'], $data['date_to'])) {
+            return $this->maxRangeResponse();
+        }
+
+        $summary = Expense::summary([
+            'date_from' => $data['date_from'],
+            'date_to' => $data['date_to'],
+            'delivery_id' => isset($data['delivery_id']) ? (int) $data['delivery_id'] : null,
+            'scope' => $data['scope'] ?? 'all',
+        ]);
+
+        return response()->json(array_merge([
+            'meta' => [
+                'date_from' => $data['date_from'],
+                'date_to' => $data['date_to'],
+            ],
+        ], $summary));
     }
 
     /**
