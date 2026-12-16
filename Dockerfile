@@ -1,8 +1,6 @@
-FROM php:7.4.7-fpm
+FROM php:8.1-fpm
 
-# php:7.4.7-fpm is Debian buster — official mirrors moved to archive.debian.org
-RUN sed -i 's|deb.debian.org|archive.debian.org|g; s|security.debian.org|archive.debian.org|g; /buster-updates/d' /etc/apt/sources.list
-
+# default-mysql-client de Debian bookworm es MariaDB 11.8 y exige TLS por defecto; MariaDB 10.5 de la compose no lo tiene.
 RUN apt-get update && apt-get install -y \
     libzip-dev \
     libpng-dev \
@@ -26,6 +24,7 @@ RUN apt-get update && apt-get install -y \
         pdo \
         pdo_mysql \
         zip \
+    && printf '[client]\nskip-ssl\n' > /etc/mysql/conf.d/miyi-client.cnf \
     && apt-get clean \
     && rm -rf /var/lib/apt/lists/*
 

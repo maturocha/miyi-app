@@ -146,7 +146,7 @@ footer hr {
               <td colspan="5" class="left">
                 <div><span>Fecha:</span> {{ $order['date'] }}</div>
                 <div><span>Cliente:</span> {{ $order['customer'] }}</div>
-                <div><span>Dirección</span> {{ $order['address'] }} - {{ strtoupper($order['neighborhood']) }}</div>
+                <div><span>Dirección</span> {{ $order['address'] }} - {{ strtoupper($order['neighborhood'] ?? '') }}</div>
                 <div><span>Horario</span> {{ $order['time_visit'] }}</div>
                 <div><span>Zona:</span> {{ $order['zone'] }}</div>
                 <div><span>Tel:</span> {{ $order['cellphone'] }}</div>

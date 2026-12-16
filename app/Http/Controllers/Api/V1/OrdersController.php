@@ -276,7 +276,7 @@ class OrdersController extends Controller
                     $query->where('id_user', '=', $user->id);
             })
             ->when($request->has('search'), function ($query) use ($request) {
-                $search = $request->input('search');
+                $search = (string) $request->input('search');
                 $search = trim($search);
                 if ($search != '') {
                     $query->where(function ($query) use ($search) {

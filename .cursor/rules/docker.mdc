@@ -6,9 +6,9 @@ globs:
   - "docker/**/*"
 ---
 
-- Base image is pinned to **`php:7.4.7-fpm`**. Do not bump PHP in Dockerfile without a coordinated Laravel/dependency upgrade.
+- Base image is pinned to **`php:8.1-fpm`**. Do not bump PHP in Dockerfile without a coordinated Laravel/dependency upgrade.
 - Composer is copied from **`composer:2.2`** (LTS compatible with PHP 7.2+).
-- Xdebug is pinned to **3.1.6** (compatible with PHP 7.4).
+- Xdebug is pinned to **3.1.6** (compatible with PHP 8.1).
 - Required PHP extensions in the image: `pdo_mysql`, `zip`, `gd`, `mbstring`, `bcmath`, `exif`, `opcache`, `pcntl` (plus defaults).
 - `docker-compose.local.yml` uses **MariaDB 10.5**; app mounts the project at `/var/www/html` and uses a **named volume** `miyi_vendor` for `/var/www/html/vendor` so dependencies persist across `docker compose run`.
-- If `apt-get update` fails on old Debian, switch APT sources to `archive.debian.org` (see commented line in Dockerfile).
+- `default-mysql-client` (Debian bookworm, MariaDB 11.8 client) requires TLS by default; the Dockerfile writes `skip-ssl` to `/etc/mysql/conf.d/miyi-client.cnf` so the schema loader can talk to MariaDB 10.5 without TLS.
