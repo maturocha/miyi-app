@@ -238,6 +238,19 @@ return [
     'blacklist_grace_period' => env('JWT_BLACKLIST_GRACE_PERIOD', 0),
 
     /*
+    | -------------------------------------------------------------------------
+    | Verificar la blacklist al decodificar
+    | -------------------------------------------------------------------------
+    |
+    | En php-open-source-saver/jwt-auth el chequeo de la blacklist al decodificar
+    | un token está detrás de esta opción (en tymon/jwt-auth 1.0.2 era siempre
+    | activo). Sin esto, un token usado en un refresh sigue siendo válido.
+    |
+    */
+
+    'show_black_list_exception' => env('JWT_SHOW_BLACKLIST_EXCEPTION', true),
+
+    /*
     |--------------------------------------------------------------------------
     | Cookies encryption
     |--------------------------------------------------------------------------
@@ -275,8 +288,8 @@ return [
         |
         */
 
-        //'jwt' => Tymon\JWTAuth\Providers\JWT\Lcobucci::class,
-        'jwt' => Tymon\JWTAuth\Providers\JWT\Namshi::class,
+        //'jwt' => PHPOpenSourceSaver\JWTAuth\Providers\JWT\Lcobucci::class,
+        'jwt' => PHPOpenSourceSaver\JWTAuth\Providers\JWT\Namshi::class,
 
         /*
         |--------------------------------------------------------------------------
@@ -287,7 +300,7 @@ return [
         |
         */
 
-        'auth' => Tymon\JWTAuth\Providers\Auth\Illuminate::class,
+        'auth' => PHPOpenSourceSaver\JWTAuth\Providers\Auth\Illuminate::class,
 
         /*
         |--------------------------------------------------------------------------
@@ -298,7 +311,7 @@ return [
         |
         */
 
-        'storage' => Tymon\JWTAuth\Providers\Storage\Illuminate::class,
+        'storage' => PHPOpenSourceSaver\JWTAuth\Providers\Storage\Illuminate::class,
 
     ],
 

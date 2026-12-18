@@ -101,7 +101,7 @@ class ProductsController extends Controller
 
         if ($request->hasFile('file')) {
             $file = $request->file('file');
-            $name = \Str::slug($product->name) . '_' . time();
+            $name = Str::slug($product->name) . '_' . time();
             $id = $product->id;
             $image = new ImageController();
             $image->updateImage($file, $name, $id);
@@ -116,7 +116,7 @@ class ProductsController extends Controller
 
         if ($request->hasFile('file')) {
             $file = $request->file('file');
-            $name = \Str::slug($product->name) . '_' . time();
+            $name = Str::slug($product->name) . '_' . time();
             $id = $product->id;
             $image = new ImageController();
             $image->updateImage($file, $name, $id);
@@ -286,7 +286,7 @@ class ProductsController extends Controller
         )
        ->with(['category:id,name', 'images', 'activePromotions'])
        ->when($request->has('search'), function ($query) use ($request) {
-            $search = trim($request->input('search'));
+            $search = trim((string) $request->input('search'));
             $searchTerms = preg_split('/\s+/', $search); // Divide en palabras individuales
             
             return $query->where(function($q) use ($searchTerms) {

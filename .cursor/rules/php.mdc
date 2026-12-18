@@ -1,10 +1,10 @@
 ---
-description: PHP 7.4.7 compatibility rules
+description: PHP compatibility rules (repo on PHP 8.1, syntax on 7.4 until the owner confirms production)
 globs:
   - "**/*.php"
 ---
 
-- Target runtime: **PHP 7.4.7** (Composer `config.platform.php` pins the same).
+- Runtime del repo: **PHP 8.1** (imagen Docker, CI y `composer.json` `require.php ^8.1`). La sintaxis sigue en PHP 7.4 hasta que el dueño confirme que producción corre en 8.1; después se levanta esta regla.
 - **Forbidden** (PHP 8+): `match`, named arguments, constructor property promotion, union types, `mixed`/`never` as types, `readonly`, native `#[...]` attributes, nullsafe operator `?->`, `str_contains` / `str_starts_with` / `str_ends_with` (use `strpos`/`substr` patterns).
 - **Allowed** (PHP 7.4): typed properties, arrow functions `fn()`, null coalescing assignment `??=`, spread in arrays.
 - Prefer explicit, boring code over polyfills unless a package already provides them.

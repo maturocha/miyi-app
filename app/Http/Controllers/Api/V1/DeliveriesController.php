@@ -577,7 +577,7 @@ class DeliveriesController extends Controller
                 $query->where('owner_user_id', $request->input('owner_user_id'));
             })
             ->when($request->has('search'), function ($query) use ($request) {
-                $search = trim($request->input('search'));
+                $search = trim((string) $request->input('search'));
                 if ($search != '') {
                     $query->where('id', $search);
                 }

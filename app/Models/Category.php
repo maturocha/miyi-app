@@ -5,7 +5,7 @@ namespace App\Models;
 use App\Traits\HasJWT;
 use App\Contracts\Uploader;
 use App\Traits\UploadsFiles;
-use Tymon\JWTAuth\Contracts\JWTSubject;
+use PHPOpenSourceSaver\JWTAuth\Contracts\JWTSubject;
 use Illuminate\Notifications\Notifiable;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Contracts\Auth\MustVerifyEmail;

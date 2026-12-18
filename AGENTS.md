@@ -15,9 +15,9 @@ Resumen:
 
 ## Stack actual
 
-- **Backend**: Laravel **8.83** sobre **PHP 7.4.7**. Es el runtime de hoy, no un límite: la actualización está planificada en la Fase 1 del ADR y se hace de a una versión, con la suite contra MariaDB corriendo en cada salto.
+- **Backend**: Laravel **8.83** sobre **PHP 8.1** (imagen Docker y CI). El runtime de producción era PHP 7.4 (ADR-001) y pasa a 8.1 cuando el dueño lo confirme. La actualización de Laravel está planificada en la Fase 1 del ADR y se hace de a una versión, con la suite contra MariaDB corriendo en cada salto.
 - **DB**: MariaDB **10.5** (ver `docker-compose.local.yml`).
-- **Auth**: JWT (`tymon/jwt-auth`), guard `api`. Se cambia a Sanctum en la Fase 1.
+- **Auth**: JWT (`php-open-source-saver/jwt-auth` 1.4, fork de `tymon/jwt-auth` 1.0.2, que declara `php ^7.0` y no se puede resolver en PHP 8.1), guard `api`. Se cambia a Sanctum en la Fase 1.
 - **Frontend**: el panel React es un repo **separado**; este app expone la API JSON.
 
 ## Product domain
@@ -42,7 +42,7 @@ The SPA consumes this JSON API.
 
 ## Hard constraints
 
-- **Hasta que se mergee la Fase 1 del ADR**, no usar sintaxis ni APIs de PHP 8+ (no `match`, named args, union types, `readonly`, `#[Attributes]`, nullsafe `?->`, etc.).
+- **Hasta que el dueño confirme que producción corre en PHP 8.1**, no usar sintaxis ni APIs de PHP 8+ (no `match`, named args, union types, `readonly`, `#[Attributes]`, nullsafe `?->`, etc.). El repo, la imagen Docker y la CI ya corren en PHP 8.1: la restricción es de código, no del runtime. Cuando el dueño confirme, se levanta esta restricción.
 - Eloquent models live under **`App\Models\`** (`app/Models/`). **Enum-like** constants (status strings, `::all()` helpers) live under **`App\Models\Enums\`** (`app/Models/Enums/`) — not Eloquent models. Use `use App\Models\Enums\Foo;` for those.
 - **No** subir secretos. Usar `.env` (no versionado) y `.env.example` como plantilla.
 
@@ -56,7 +56,7 @@ The SPA consumes this JSON API.
 ## Common commands
 
 ```bash
-# Local stack (PHP 7.4.7 FPM + nginx + MariaDB)
+# Local stack (PHP 8.1 FPM + nginx + MariaDB)
 docker compose -f docker-compose.local.yml up -d
 
 # Dependencies (named volume `miyi_vendor` — run once after clone / composer.json change)
