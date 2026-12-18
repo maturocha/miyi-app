@@ -78,7 +78,7 @@ Columnas: encabezado vs dato real:
 | 9 | **Precio Min** | **`price_unit` (mayorista)** |
 | 10 | **Precio May** | **`price_min` (minorista)** |
 | 11 | Venta por | `interval_quantity` |
-| 12 | Producto propio | `own_product` |
+| 12 | Producto propio | `own_product` (columna histórica; el export no cambia, pero el valor ya no afecta a ninguna regla) |
 | 13 | Bulto | `bulto` |
 
 ⚠️ Bug: columnas 9 y 10 están cruzadas. Según `ProductFormRequest`, `price_unit` sale de `percentage_may` (mayorista) y `price_min` de `percentage_min` (minorista), pero el exporte las rotula al revés. Ejemplo: costo 1000, may 20 %, min 45 % → la planilla muestra "Precio Min = 1200" y "Precio May = 1450".

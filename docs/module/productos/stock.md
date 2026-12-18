@@ -93,15 +93,13 @@ Reglas, en orden:
 | # | Condición | Resultado |
 |---|---|---|
 | 1 | `amount <= 0` | "La cantidad debe ser mayor a 0" |
-| 2 | `own_product = 1` y `amount > stock` | "Stock insuficiente. Disponible: N unidades/kg" |
-| 3 | `own_product = 1`, `0 < stock < interval` | Solo se acepta `amount == stock` (vender el remanente) |
+| 2 | `amount > stock` | "Stock insuficiente. Disponible: N unidades/kg" |
+| 3 | `0 < stock < interval` | Solo se acepta `amount == stock` (vender el remanente) |
 | 4 | `amount` no es múltiplo de `interval_quantity` | "La cantidad debe ser múltiplo de …" |
 
 - `interval_quantity <= 0` se trata como 1.
 - Comparaciones con epsilon relativo `1e-9`.
-- `own_product = 0` **no valida stock**, solo el múltiplo.
-
-Ejemplos (`own_product = 1`, `interval_quantity = 6`):
+Ejemplos (`interval_quantity = 6`):
 
 | `stock` | `amount` | Resultado |
 |---|---|---|
@@ -122,4 +120,4 @@ Producto `w`, `interval_quantity = 0.5`, `stock = 3.2`: `weight = 1.5` OK; `weig
 
 ## Stock bajo
 
-`min_stock` se guarda y se devuelve a admin/administracion. `Product::inLowStock()` (stock ≤ `min_stock`, `own_product = 1`) no tiene call sites: no hay endpoint de alertas de stock bajo en esta API.
+`min_stock` se guarda y se devuelve a admin/administracion. `Product::inLowStock()` (stock ≤ `min_stock`) no tiene call sites: no hay endpoint de alertas de stock bajo en esta API. Ya no filtra por `own_product`.

@@ -21,16 +21,15 @@ class SummaryController extends Controller
         $data = [];
         $zone = $request->input('zone_id', '');
         $type_export = $request->input('type', '');
-        $own_product = $request->input('own_product', '');
         $date = Carbon::parse($request->input('date', ''))->format('Y-m-d');
 
         switch ($type_export) {
             case 'cargas':
                 $data['date'] = Carbon::parse($request->input('date', ''))->format('d/m/Y');
-                $data['title'] = ($own_product) ? 'Listado de cargas propio' : 'Listado de cargas Erramuspe';
+                $data['title'] = 'Listado de cargas';
 
                 $data['title_zone'] = Zone::find($zone)->name;
-                $data['details'] = Order::getProductsByDate($date, $zone, $own_product);
+                $data['details'] = Order::getProductsByDate($date, $zone);
                 $template = 'templates.listados.cargas';
                 $name = 'listado_zona-';
                 $horizontal = false;

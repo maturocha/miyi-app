@@ -365,7 +365,7 @@ class HomeDashboardService
     }
 
     /**
-     * Productos propios con umbral configurado (min_stock > 0), stock en o por
+     * Productos activos con umbral configurado (min_stock > 0), stock en o por
      * debajo del mínimo (regla de Product::inLowStock()) **y con ventas en los
      * últimos LOW_STOCK_SALES_DAYS días**. Sin ese filtro la lista es ruido: la
      * gran mayoría del catálogo tiene stock 0 porque no se trabaja. Ordenado
@@ -383,7 +383,6 @@ class HomeDashboardService
         $base = DB::table('products as p')
             ->joinSub($recentSales, 'rs', 'rs.id_product', '=', 'p.id')
             ->whereNull('p.deleted_at')
-            ->where('p.own_product', 1)
             ->where('p.min_stock', '>', 0)
             ->whereRaw('p.stock <= p.min_stock');
 

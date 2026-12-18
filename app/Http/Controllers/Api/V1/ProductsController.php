@@ -302,17 +302,8 @@ class ProductsController extends Controller
             $in_stock = $request->input('in_stock') == '1';
 
             if ($in_stock) {
-                return $query->where(function($stockQuery){
-                    $stockQuery->where(function($q){
-                        $q->where('stock','>',0)
-                            ->where('own_product','=',1);
-                    })
-                    ->orWhere(function($q){
-                        $q->where('stock','<>',0)
-                            ->where('own_product','=', 0);
-                    });
-                });
-            } else {    
+                return $query->where('stock','>',0);
+            } else {
                 return $query->where('stock','=',0);
             }
         })

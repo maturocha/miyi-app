@@ -46,7 +46,7 @@ class Product extends Model
     return self::select('products.id as id', 'products.name as name', 'products.code_miyi as code', 'products.stock', 'products.price_unit', 'products.interval_quantity', 'products.own_product', 'products.bulto')
                 ->groupBy('products.id')
                 ->orderBy('products.name')
-                ->havingRaw('(products.stock > 0) AND (products.own_product = 1) OR ((products.stock <> 0) AND (products.own_product = 0))')
+                ->where('products.stock', '>', 0)
                 ->get();
   }
 
@@ -55,7 +55,6 @@ class Product extends Model
                 ->where('products.stock', '>=', 0)
                 ->whereRaw('products.stock <= products.min_stock')
                 //->where('products.stock', '<=', 'products.min_stock')
-                ->where('products.own_product', '=', 1)
                 ->groupBy('products.id')
                 ->orderBy('products.stock', 'asc')
                 
@@ -71,16 +70,7 @@ class Product extends Model
                 ->join('categories','products.id_category','=','categories.id')
                 ->leftjoin('images','products.id','=','images.id_product')
                 ->where('show_store','=', 1)
-                ->where(function($queryContainer){
-                  $queryContainer->where(function($q){
-                      $q->where('stock','>',0)
-                          ->where('own_product','=',1);
-                      })
-                      ->orwhere(function($q){
-                          $q->where('stock','<>',0)
-                          ->where('own_product','=', 0);
-                          });    
-                  })
+                ->where('products.stock','>',0)
                 //->groupBy('products.id')
                 ->orderBy('products.name')
                 ->get();
@@ -323,6 +313,28 @@ class Product extends Model
   public function hasActivePromotions()
   {
     return $this->activePromotions()->exists();
+  }
+
+  /**
+   * Desactiva los productos de terceros (own_product = 0) con soft delete: no
+   * se borran, se pueden restaurar y el historial de ventas y cargas queda igual.
+   * Lo usa el comando de una sola vez `products:deactivate-third-party`.
+   *
+   * @param bool $dryRun Solo cuenta, sin tocar la base.
+   * @return int Productos afectados (o que se afectarían con $dryRun).
+   */
+  public static function deactivateThirdParty(bool $dryRun = false): int
+  {
+    $query = self::where('own_product', 0);
+    $count = $query->count();
+
+    if (! $dryRun && $count > 0) {
+      DB::transaction(function () use ($query) {
+        $query->get()->each->delete();
+      });
+    }
+
+    return $count;
   }
 
 }

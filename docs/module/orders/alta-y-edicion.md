@@ -40,7 +40,7 @@ La cantidad de una línea existente no se edita: se quita y se vuelve a agregar.
 
 Sobre la cantidad, o el peso si el producto es por kg:
 - Debe ser > 0.
-- **Producto propio** (`own_product = 1`): no puede superar `products.stock`. Si el stock remanente es menor al intervalo de venta, solo se puede cargar exactamente el remanente.
+- No puede superar `products.stock` (todos los productos se validan igual, sin distinguir `own_product`). Si el stock remanente es menor al intervalo de venta, solo se puede cargar exactamente el remanente.
 - Debe ser múltiplo de `interval_quantity` (default 1). Ejemplo: con intervalo 10, son válidos 10, 20, 30.
 
 ### Precio final de la línea (`Order_details::calculateFinalPrice`)

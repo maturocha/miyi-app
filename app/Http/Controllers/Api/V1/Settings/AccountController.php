@@ -6,6 +6,7 @@ use Hash;
 use Illuminate\Http\Request;
 use Illuminate\Http\JsonResponse;
 use App\Http\Controllers\Controller;
+use Illuminate\Validation\Rules\Password;
 use Illuminate\Validation\ValidationException;
 
 class AccountController extends Controller
@@ -57,7 +58,7 @@ class AccountController extends Controller
     {
         $request->validate([
             'old_password'  => 'required|string',
-            'password' => 'required|string|confirmed|min:8|pwned:100'
+            'password' => ['required', 'string', 'confirmed', Password::min(8)->uncompromised()]
         ]);
 
         if (! Hash::check($request->input('old_password'), $this->user->password)) {

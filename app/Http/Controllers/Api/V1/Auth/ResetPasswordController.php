@@ -8,6 +8,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Contracts\Auth\Guard;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Validation\Rules\Password;
 use App\Http\Controllers\Controller;
 
 class ResetPasswordController extends Controller
@@ -22,7 +23,7 @@ class ResetPasswordController extends Controller
     public function reset(Request $request, string $token) : JsonResponse
     {
         $request->validate([
-            'password' => 'required|min:8|confirmed|pwned:100'
+            'password' => ['required', 'confirmed', Password::min(8)->uncompromised()]
         ]);
 
         $password_reset = DB::table('password_resets')
