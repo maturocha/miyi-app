@@ -14,8 +14,8 @@ use Illuminate\Support\Facades\DB;
  *
  * Es el único lugar del código que inserta en stock_details.
  *
- * NO suma products.stock: lo hace el trigger de DB tr_update_stock al insertar
- * cada línea (sigue vivo). Sumarlo acá lo duplicaría.
+ * products.stock lo suma Stock_details al crear cada línea (Product::moveStock,
+ * dentro de esta misma transacción). Sumarlo acá lo duplicaría.
  */
 class StockEntryService
 {
@@ -72,7 +72,7 @@ class StockEntryService
         $detail = Stock_details::create($values);
 
         if ($movesBasePrice) {
-            // Se lee después de insertar la línea (el trigger de cantidad ya corrió);
+            // Se lee después de insertar la línea (el stock ya se sumó);
             // save() solo escribe columnas de precio, nunca stock.
             $product = Product::withTrashed()->lockForUpdate()->findOrFail($item['id_product']);
             $this->prices->applyPurchaseCost($product, $detail, $userId);

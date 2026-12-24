@@ -97,6 +97,14 @@ class OrderDetailsUpdateRequest extends FormRequest
                 ? (float) $weight
                 : (float) $quantity;
 
+            // Al editar la línea, su cantidad actual vuelve al stock antes de
+            // descontar la nueva (Order_details::moveStockForEdit). Sin esto,
+            // subir de 8 a 10 con 3 disponibles se rechazaba, y hasta cambiar
+            // solo el descuento fallaba con stock 0. Instancia en memoria: no se guarda.
+            if ($detail && (int) $detail->id_product === (int) $product->id) {
+                $product->stock = (float) $product->stock + (float) $detail->quantity;
+            }
+
             $message = OrderDetailQuantityValidator::validateAmountAgainstProduct($product, $amount);
             if ($message !== null) {
                 $validator->errors()->add($isWeightProduct ? 'weight' : 'quantity', $message);

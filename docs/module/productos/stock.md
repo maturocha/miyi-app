@@ -2,7 +2,7 @@
 
 Movimientos de stock (ingresos/egresos), quién mantiene `products.stock` y cómo se valida el stock al cargar líneas de pedido.
 
-Última revisión: 2026-12-01 (basado en el código actual)
+Última revisión: 2026-12-24 (basado en el código actual)
 
 ## Modelo
 
@@ -14,15 +14,52 @@ Movimientos de stock (ingresos/egresos), quién mantiene `products.stock` y cóm
 
 ## Quién escribe `products.stock`
 
-Nadie en `app/`. No hay observers de `Stock`/`Stock_details`/`Order_details`, ni `increment`/`decrement`/`update` sobre la columna.
+Código, con métodos de modelo, dentro de la transacción de cada escritura. Hasta 2026-12 lo hacían 5 triggers de MariaDB, borrados en `2026_12_24_100000_drop_stock_triggers` (su `down()` los recrea).
 
-⚠️ A confirmar: según `docs/audits/19-08-2026.md` (NV-01) lo mantiene casi con certeza un **trigger de base de datos no versionado**. Se desconoce:
+| Escritura | Efecto en `products.stock` | Dónde | Antes (trigger) |
+|---|---|---|---|
+| Alta de `stock_details` | `+= quantity` (con signo: `out` resta) | `Stock_details::booted` (created) | `tr_update_stock` |
+| Edición de `stock_details` | revierte la línea vieja y aplica la nueva | `Stock_details::booted` (updated) | — (quedaba mal) |
+| Borrado de `stock_details` / `Stock::delete()` | `-= quantity` de cada línea | `Stock_details::booted` (deleted), `Stock::booted` | — (quedaba mal) |
+| Alta de `order_details` | `-= quantity` | `Order_details::takeStock` | `tr_update_stock_af_order` |
+| Edición de `order_details` (cantidad o producto) | devuelve la cantidad guardada al producto viejo y descuenta la nueva del nuevo | `Order_details::moveStockForEdit` | — (quedaba mal) |
+| Borrado de `order_details` (y de un pedido entero) | `+= quantity` guardada | `Order_details::returnStock` | `tr_update_stock_af_delete_order` |
+| Alta de producto | `stock = 0` (propio) o `-1` (terceros), ignora lo que venga | `Product::booted` (creating) | `tr_set_own_product_af_create_product` |
+| Cambio de `own_product` | mismo reseteo | `Product::booted` (updating) | `tr_set_own_product_af_update_product` |
 
-- Si reacciona a `stock_details` (ingresos/egresos) y/o a `order_details` (ventas).
-- Si revierte al editar/borrar una línea de pedido o al cancelar un pedido.
-- ~~Si también actualiza `products.price_purchase`~~: lo hacía otro trigger, `tr_update_purchase_price_af_stock`, borrado en `2026_12_01_100002`; esa lógica ahora vive en `StockEntryService`/`ProductService`. `tr_update_stock` (cantidad) sigue vivo.
+Detalles:
 
-Verificación sugerida: `SHOW TRIGGERS;` y `SHOW CREATE TABLE products;` en producción.
+- `Product::moveStock` hace `UPDATE products SET stock = stock ± n` (atómico, sin leer antes; no toca `updated_at`). Incluye productos borrados (soft delete), como los triggers.
+- `products.stock` es `INT` y `order_details.quantity` `DECIMAL(8,2)`: la base redondea cada movimiento igual que antes (10 − 1.5 = 8.5 → 9).
+- Edición y borrado leen la línea guardada con `lockForUpdate` justo antes de escribir (el `OLD` real), aunque el modelo se haya cargado antes.
+- Solo los caminos Eloquent mueven stock. `DB::table('order_details' | 'stock_details')->insert/update/delete` no: no usarlos.
+- Borrar un pedido: `OrdersController::destroy` borra las líneas con `Order_details::destroy` (una por una) y después el pedido. `order_details.id_order` no tiene `ON DELETE CASCADE`, así que no hay borrado en cascada que saltee el stock.
+- `stock_details.id_stock` y `stock_details.id_provider` eran `ON DELETE CASCADE`; ahora son `RESTRICT` (`2026_12_24_100001`). Borrar la cabecera sin pasar por `Stock::delete()`, o un proveedor con `forceDelete`, falla en vez de dejar el stock corrido.
+
+### Terceros: stock infinito
+
+Productos con `own_product = 0`: no se lleva stock. `products.stock` queda fijo en `Product::UNLIMITED_STOCK` (-1) y `moveStock` no lo mueve (`WHERE own_product = 1`). Antes los triggers les sumaban y restaban igual y el -1 se corría.
+
+Cómo se decide "hay stock" para terceros (sin cambios):
+
+- Listados con `in_stock=1`, tienda y categorías: `(stock > 0 AND own_product = 1) OR (stock <> 0 AND own_product = 0)`. Con -1 fijo, un producto de terceros siempre aparece. Antes, si los movimientos lo llevaban a 0, desaparecía.
+- Validador de líneas de pedido: `own_product = 0` no valida stock.
+- Inicio, bajo stock: solo `own_product = 1`.
+
+Datos existentes: los terceros que hoy tienen otro valor se corrigen con `php artisan stock:reconcile` (ver abajo).
+
+### Corrección de datos: `stock:reconcile`
+
+Comando de una sola vez (no migración), para correr después del deploy:
+
+```bash
+php artisan stock:reconcile --dry-run          # terceros con stock distinto de -1
+php artisan stock:reconcile                    # los pone en -1
+php artisan stock:reconcile --dry-run --own    # además: propios cuyo stock no coincide con sus movimientos
+php artisan stock:reconcile --own              # los recalcula: SUM(stock_details) - SUM(order_details)
+```
+
+`--own` asume que el stock arrancó en 0 al crear el producto y no sabe si el producto pasó de terceros a propio (ahí se reseteaba a 0 y la historia anterior no cuenta). Revisar el `--dry-run` antes.
 
 ## Endpoints
 
@@ -56,9 +93,9 @@ Comportamiento a tener en cuenta:
 
 - `date` = `Carbon::now()` en `America/Argentina/Buenos_Aires`; `created_at` usa el timezone de la app (`APP_TIMEZONE`, default `UTC`). Los historiales ordenan por `created_at`.
 - Todo en una transacción: cabecera, líneas (`create()` una por una, con `created_at`) y actualización de precios.
-- El servicio **no** suma `products.stock`: lo hace el trigger `tr_update_stock` al insertar cada línea.
+- El servicio **no** suma `products.stock`: lo hace `Stock_details` al crear cada línea, en la misma transacción.
 - `quantity` entero: **no se pueden cargar fracciones de kg** para productos `type_product = w`.
-- Un `out` no valida contra el stock disponible (puede dejarlo negativo, si el trigger lo permite).
+- Un `out` no valida contra el stock disponible (puede dejarlo negativo).
 - `due_date` y `bulto_reference` nunca se escriben desde la API.
 - Cualquier rol autenticado puede cargar movimientos.
 
@@ -78,7 +115,7 @@ Ambos devuelven siempre `405` (`StockController.php:115-127`):
 { "message": "No se puede editar un movimiento de stock. Cargá un movimiento inverso." }
 ```
 
-Motivo: no está definido si el trigger revierte `products.stock` al editar/borrar `stock_details`. Borrar un movimiento podría dejar el stock desalineado sin rastro. Para corregir se carga un movimiento de tipo contrario (ej. se cargó `in` 24 por error → cargar `out` 24 con nota).
+Motivo: que quede el historial. Para corregir se carga un movimiento de tipo contrario (ej. se cargó `in` 24 por error → cargar `out` 24 con nota).
 
 `StockController::restore` sigue referenciando `Order` sin importar; no tiene ruta (código muerto).
 
@@ -116,8 +153,8 @@ Producto `w`, `interval_quantity = 0.5`, `stock = 3.2`: `weight = 1.5` OK; `weig
 ### Limitaciones
 
 - Lee `products.stock` sin lock: dos pedidos concurrentes pueden tomar el mismo último stock (sobreventa).
-- No descuenta otras líneas del mismo producto en el mismo pedido ni pedidos pendientes. ⚠️ A confirmar si el trigger descuenta al insertar la línea (en ese caso el `stock` leído ya refleja pedidos previos).
-- En update se valida la **cantidad nueva completa** contra `stock`, sin sumar la cantidad que la línea ya tenía. Si el trigger descuenta al guardar, subir una línea de 8 a 10 con 3 disponibles se rechaza aunque solo falten 2.
+- El `stock` leído ya refleja las líneas cargadas antes (se descuenta al guardar cada línea).
+- En update, si el producto no cambia, se valida contra `stock + cantidad que la línea ya tenía`: subir de 8 a 10 con 2 disponibles pasa, y editar solo el descuento con stock 0 también.
 - `stock` en la respuesta de `ProductResource` es el mismo valor, visible para todos los roles.
 
 ## Stock bajo
