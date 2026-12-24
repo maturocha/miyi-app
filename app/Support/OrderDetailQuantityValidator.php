@@ -26,21 +26,24 @@ class OrderDetailQuantityValidator
             $interval = 1;
         }
 
+        $ownProduct = (int) $product->own_product === 1;
         $stock = (float) $product->stock;
         $unitLabel = $product->type_product === 'w' ? 'kg' : 'unidades';
 
-        if ($amount > $stock + self::epsilon($stock)) {
-            return 'Stock insuficiente. Disponible: ' . self::formatNumber($stock) . ' ' . $unitLabel;
-        }
-
-        if ($stock > 0 && $stock < $interval) {
-            if (self::almostEqual($amount, $stock)) {
-                return null;
+        if ($ownProduct) {
+            if ($amount > $stock + self::epsilon($stock)) {
+                return 'Stock insuficiente. Disponible: ' . self::formatNumber($stock) . ' ' . $unitLabel;
             }
 
-            return 'El stock remanente (' . self::formatNumber($stock) . ' ' . $unitLabel
-                . ') es menor al intervalo de venta (' . self::formatNumber($interval) . '). '
-                . 'Solo puede agregar el remanente disponible.';
+            if ($stock > 0 && $stock < $interval) {
+                if (self::almostEqual($amount, $stock)) {
+                    return null;
+                }
+
+                return 'El stock remanente (' . self::formatNumber($stock) . ' ' . $unitLabel
+                    . ') es menor al intervalo de venta (' . self::formatNumber($interval) . '). '
+                    . 'Solo puede agregar el remanente disponible.';
+            }
         }
 
         if (!self::isMultipleOfInterval($amount, $interval)) {

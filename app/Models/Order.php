@@ -189,7 +189,7 @@ class Order extends Model
                 ->get();
   }
 
-  public static function getProductsByDate($date, $zone) {
+  public static function getProductsByDate($date, $zone, $own_product) {
     return self::join('order_details','order_details.id_order','=','orders.id')
                 ->join('products','products.id','=','order_details.id_product')
                 ->join('categories','products.id_category','=','categories.id')
@@ -198,6 +198,7 @@ class Order extends Model
                 ->join('zones','neighborhoods.id_zone','=','zones.id')
                 ->where('orders.date', $date)
                 ->where('zones.id', $zone)
+                ->where('products.own_product', $own_product)
                 ->orderBy('category')
                 ->select('categories.name as category', 'products.name', DB::raw('sum(order_details.quantity) as cant'))
                 ->groupBy('category', 'products.name')

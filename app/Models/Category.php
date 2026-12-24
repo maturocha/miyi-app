@@ -40,7 +40,16 @@ class Category extends Authenticatable
             ->orderBy('categories.name', 'ASC')
             ->where('categories.name','<>', 'MEDICAMENTOS')
             ->where('show_store','=', 1)
-            ->where('products.stock','>',0)
+            ->where(function($queryContainer){
+                $queryContainer->where(function($q){
+                    $q->where('stock','>',0)
+                        ->where('own_product','=',1);
+                    })
+                    ->orwhere(function($q){
+                        $q->where('stock','<>',0)
+                        ->where('own_product','=', 0);
+                        });    
+                })
             ->get();
   }
 
@@ -57,7 +66,16 @@ class Category extends Authenticatable
                     ->where('categories.slug','=', $slug)
                     ->where('products.deleted_at','=', null)
                     ->where('show_store','=', 1)
-                    ->where('products.stock','>',0)
+                    ->where(function($queryContainer){
+                    $queryContainer->where(function($q){
+                    $q->where('stock','>',0)
+                        ->where('own_product','=',1);
+                    })
+                    ->orwhere(function($q){
+                        $q->where('stock','<>',0)
+                        ->where('own_product','=', 0);
+                        });    
+                    })
                     ->orderBy('products.name')
                     ->get();
   }

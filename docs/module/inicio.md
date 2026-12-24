@@ -40,7 +40,7 @@ Una sección que el rol no puede ver **no viene en la respuesta** (key ausente).
 | `top_products` | Top 5 del mes por `SUM(order_details.quantity)`, mismo orden que Analytics > Productos. Incluye `weight_sold` para los productos por peso (`type_product = 'w'`). |
 | Reparto abierto | `deliveries.status <> 'closed'` (`not_started`, `in_progress`, `finished`). `finished` = terminó la ruta pero falta cerrarlo (recién al cerrar impacta en la cuenta corriente). |
 | `open_deliveries.oldest_finished` | El reparto `finished` más antiguo (por `finished_at`), para el aviso "falta cerrarlo". |
-| Bajo stock | `min_stock > 0`, `stock <= min_stock`, producto no borrado **y con ventas en los últimos 30 días**. Ordenado por unidades vendidas en esos 30 días. |
+| Bajo stock | `own_product = 1`, `min_stock > 0`, `stock <= min_stock` **y con ventas en los últimos 30 días**. Ordenado por unidades vendidas en esos 30 días. |
 | Deudor | `customers.current_balance > 0` (positivo = debe). `total_debt` coincide con `account-entries/balance-summary` sin filtros. |
 | Próximo cumpleaños | Clientes no borrados con `birthday` cuyo próximo cumpleaños cae entre hoy y 14 días (`days_until` 0..14). Hasta 8, ordenados por cercanía. El año se ajusta en SQL: si el día ya pasó este año, cuenta el del año que viene. El 29/02 en años no bisiestos cae el 28/02. |
 

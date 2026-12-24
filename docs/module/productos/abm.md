@@ -56,14 +56,14 @@ Todas son `required` también en `PUT`: una edición parcial falla con 422. No h
 | Query param | Efecto |
 |---|---|
 | `search` | Divide por espacios; cada término debe matchear `code_miyi LIKE` o `name LIKE` (AND entre términos). |
-| `in_stock=1` | `stock > 0` |
+| `in_stock=1` | `(stock > 0 AND own_product = 1) OR (stock <> 0 AND own_product = 0)` |
 | `in_stock=<otro>` | `stock = 0` |
 | `id_category` | Filtra por categoría. |
 | `id_provider` | Join con `stock_details`: productos que tuvieron **algún** movimiento con ese proveedor. |
 | `sortBy`, `sortType` | Orden (default `name ASC`). Columna libre: una inexistente da 500; `sortType` inválido también. |
 | `perPage` | Default 40. Sin tope. |
 
-`in_stock=1` antes tenía un `orWhere` en la raíz del query que dejaba escapar productos de otras categorías (`?in_stock=1&id_category=5`). Desapareció al quitar la distinción `own_product`: hoy es un único `where stock > 0`, y el filtro de categoría se aplica sobre el mismo query.
+⚠️ Bug: en `in_stock=1` el `orWhere` queda en la raíz del query (`:218-225`), así que `?in_stock=1&id_category=5` devuelve también productos de otras categorías que cumplan `stock <> 0 AND own_product = 0`. Lo mismo con `search` e `id_provider`.
 
 ## Campos visibles por rol
 

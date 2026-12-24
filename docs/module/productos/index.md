@@ -33,7 +33,7 @@ Categorías y proveedores se documentan solo en lo que tocan a productos.
 | `interval_quantity` | Múltiplo de venta (ej. 6 → se vende de a 6). |
 | `bulto` | Unidades por bulto. `float(4,2)` desde `2022_10_08_181843_change_bulto_type_number_table_products.php` (máx. 99,99). |
 | `type_product` | `u` (unidad) o `w` (peso, kg). |
-| `own_product` | Columna histórica. **Ya no cambia comportamiento:** todos los productos se tratan como propios (se valida contra `stock`, entran en el listado de stock y en la tienda). La API sigue aceptándolo en alta y edición para no romper el front. Los productos de terceros (`own_product = 0`, todos de Erramuspe, última venta 2022-07-23) se desactivan con `php artisan products:deactivate-third-party` (ver abajo). |
+| `own_product` | `1` = stock controlado (se valida contra `stock`); `0` = no se valida stock. ⚠️ A confirmar semántica de negocio ("propio" vs reventa/a pedido). |
 | `show_store` | Visible en la tienda. Solo se usa en queries de tienda que hoy son código muerto. |
 | `barcode`, `no_stock` | Leídos por `ProductResource`, pero **no** están en `$fillable`: `barcode` se valida y se descarta. ⚠️ A confirmar si `no_stock` existe como columna. |
 | `deleted_at` | Soft delete. |
@@ -65,7 +65,6 @@ Categorías y proveedores se documentan solo en lo que tocan a productos.
 | `app/Models/Promotion.php`, `app/Http/Controllers/Api/V1/PromotionController.php`, `app/Http/Requests/StorePromotionRequest.php`, `app/Http/Resources/PromotionResource.php` | Promociones. |
 | `app/Http/Requests/OrderDetailsStoreRequest.php`, `app/Http/Requests/OrderDetailsUpdateRequest.php` | Motor de promociones aplicado a líneas (duplicado en ambos). |
 | `app/Exports/ProductsExport.php` | Exporte `products.xlsx`. |
-| `app/Models/Product.php::deactivateThirdParty()` + `app/Console/Commands/DeactivateThirdPartyProducts.php` | Comando de una sola vez `products:deactivate-third-party` (ver abajo). |
 | `routes/api.php:93-107`, `routes/web.php:27` | Rutas. |
 
 ## Endpoints
@@ -97,19 +96,6 @@ Prefijo `api/v1`, middleware `auth:api` + `cors`, salvo el exporte.
 - Único control por rol: **visibilidad de campos** en `ProductResource` (ver [abm.md](abm.md#campos-visibles-por-rol)), vía `User::hasRole()` que compara `roles.key` (`admin`, `administracion`). ⚠️ A confirmar que las `key` en producción sean exactamente esas (se generan con `Str::slug(name)` en `2024_05_05_000000_add_key_to_roles_table.php`).
 - Roles: 1 admin, 2 ventas, 3 repartidor, 4 administracion, 5 farmacia. Ventas, repartidor y farmacia tienen el mismo acceso de escritura que admin.
 
-## Productos de terceros (desactivados)
-
-El negocio dejó de vender los productos de terceros (`own_product = 0`, todos de Erramuspe; última venta 2022-07-23). Desde el cambio, **todos los productos se tratan como propios**: ninguna regla de stock, listado, tienda ni dashboard distingue `own_product`. La columna queda como historial y para el export.
-
-Los que quedan con `own_product = 0` se desactivan una sola vez con soft delete (no se borran; `deleted_at` queda seteado y `ProductsController::restore` los puede volver):
-
-```bash
-php artisan products:deactivate-third-party --dry-run   # cuenta, no toca nada
-php artisan products:deactivate-third-party             # desactiva
-```
-
-Es idempotente: una segunda corrida desactiva 0. No es una migración (datos de cliente = comando de una sola vez, ver AGENTS.md).
-
 ## Riesgos / deuda conocida
 
 | # | Riesgo | Detalle |
@@ -118,7 +104,7 @@ Es idempotente: una segunda corrida desactiva 0. No es una migración (datos de 
 | 2 | Exporte público | `GET /products/export` sin auth expone costos y márgenes (SEC-05). |
 | 3 | `products.stock` sin dueño en el código | Lo mantiene probablemente un trigger de DB no versionado (NV-01). Sin locks: sobreventa posible. |
 | 4 | Upload sin validar | `ProductFormRequest` no tiene regla para `file`; extensión del cliente (SEC-04). |
-| 5 | ~~Filtro `in_stock` rompe otros filtros~~ | Resuelto: ya no hay `orWhere` (el filtro es `stock > 0`). Ver [abm.md](abm.md#listado). |
+| 5 | Filtro `in_stock` rompe otros filtros | `orWhere` en la raíz (`ProductsController.php:214-229`). Ver [abm.md](abm.md#listado). |
 | 6 | Precio de línea libre | `order_details.price_unit` lo manda el frontend; no se compara con `price_unit`/`price_min` (DAT-09). |
 | 7 | Motor de promociones duplicado | ~350 líneas idénticas en `OrderDetailsStoreRequest` y `OrderDetailsUpdateRequest`. |
 | 8 | Exporte con columnas cruzadas | "Precio Min" / "Precio May" invertidos. Ver [historial-y-exportes.md](historial-y-exportes.md). |
