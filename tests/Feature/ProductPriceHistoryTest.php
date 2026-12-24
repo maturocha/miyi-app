@@ -16,8 +16,7 @@ use Tests\TestCase;
  * Historial de precios (product_prices), check update_base_price en la carga de
  * stock y lógica del trigger tr_update_purchase_price_af_stock pasada a código.
  *
- * SQLite no tiene los triggers de MariaDB: tr_update_stock se simula en el test
- * de "el stock sube una sola vez".
+ * products.stock ya no vive en triggers (ver StockMovementsTest).
  */
 class ProductPriceHistoryTest extends TestCase
 {
@@ -201,31 +200,15 @@ class ProductPriceHistoryTest extends TestCase
             ->assertJsonValidationErrors(['items.0.update_base_price']);
     }
 
-    public function test_service_does_not_add_stock_quantity(): void
+    public function test_stock_rises_exactly_once_and_price_save_does_not_overwrite_it(): void
     {
-        $id = $this->createProduct();
-
-        $this->postStock([$this->inLine($id, 1100)])->assertStatus(201);
-
-        // Sin el trigger tr_update_stock (no existe en SQLite) nadie suma cantidad.
-        $this->assertEquals(10, $this->product($id)->stock);
-    }
-
-    public function test_stock_rises_exactly_once_with_quantity_trigger_alive(): void
-    {
-        // Equivalente de tr_update_stock en el driver del test (suma la cantidad de la línea).
-        $trigger = DB::getDriverName() === 'sqlite'
-            ? 'CREATE TRIGGER tr_update_stock AFTER INSERT ON stock_details BEGIN
-            UPDATE products SET stock = stock + NEW.quantity WHERE id = NEW.id_product; END'
-            : 'CREATE TRIGGER tr_update_stock AFTER INSERT ON stock_details FOR EACH ROW
-            UPDATE products SET stock = stock + NEW.quantity WHERE id = NEW.id_product';
-        DB::unprepared($trigger);
+        // products.stock lo suma Stock_details al crear la línea (sin triggers).
         $id = $this->createProduct();
 
         $this->postStock([$this->inLine($id, 1100), $this->inLine($id, 1150, ['quantity' => 2])])->assertStatus(201);
 
         $p = $this->product($id);
-        // 10 + 5 + 2: el save() del precio no pisa el stock que sumó el trigger.
+        // 10 + 5 + 2: el save() del precio no pisa el stock que se sumó antes.
         $this->assertEquals(17, $p->stock);
         $this->assertEquals(1150, $p->price_purchase);
         $this->assertSame(2, DB::table('product_prices')->where('source', ProductPriceSource::STOCK_IN)->count());
@@ -252,6 +235,8 @@ class ProductPriceHistoryTest extends TestCase
         $this->assertSame(0, DB::table('stock_details')->count());
         $this->assertSame(0, DB::table('product_prices')->count());
         $this->assertEquals(1000, $this->product($id)->price_purchase);
+        // El stock de la primera línea se revierte con el resto de la transacción.
+        $this->assertEquals(10, $this->product($id)->stock);
     }
 
     // ---- Edición manual ------------------------------------------------------

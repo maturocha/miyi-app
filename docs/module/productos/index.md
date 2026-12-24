@@ -102,7 +102,7 @@ Prefijo `api/v1`, middleware `auth:api` + `cors`, salvo el exporte.
 |---|---|---|
 | 1 | Sin autorización por rol | Cualquier token puede editar precios/costos, borrar productos, cargar stock y crear promociones. Ver auditoría `docs/audits/19-08-2026.md` (SEC-06). |
 | 2 | Exporte público | `GET /products/export` sin auth expone costos y márgenes (SEC-05). |
-| 3 | `products.stock` sin dueño en el código | Lo mantiene probablemente un trigger de DB no versionado (NV-01). Sin locks: sobreventa posible. |
+| 3 | Sobreventa por concurrencia | `products.stock` ya vive en código ([stock.md](stock.md)) con UPDATE atómico, pero el validador de líneas lee el stock sin lock antes de la transacción: dos pedidos simultáneos pueden tomar el mismo último stock. |
 | 4 | Upload sin validar | `ProductFormRequest` no tiene regla para `file`; extensión del cliente (SEC-04). |
 | 5 | Filtro `in_stock` rompe otros filtros | `orWhere` en la raíz (`ProductsController.php:214-229`). Ver [abm.md](abm.md#listado). |
 | 6 | Precio de línea libre | `order_details.price_unit` lo manda el frontend; no se compara con `price_unit`/`price_min` (DAT-09). |

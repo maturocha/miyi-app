@@ -32,6 +32,87 @@ class Product extends Model
    */
   public $priceChangeContext = null;
 
+  /**
+   * Stock de un producto de terceros (own_product = 0): no se lleva stock, la
+   * cantidad es infinita. El -1 es el sentinela histórico que ya usaban los
+   * listados (`stock <> 0` para terceros) y los triggers; ahora no se mueve.
+   */
+  const UNLIMITED_STOCK = -1;
+
+  /**
+   * products.stock vive en código (antes, triggers de MariaDB; ver
+   * 2026_12_24_100000_drop_stock_triggers). Equivale a
+   * tr_set_own_product_af_create_product / _af_update_product: al crear, y al
+   * cambiar own_product, el stock arranca en 0 (propio) o en -1 (terceros), sin
+   * importar lo que venga en los datos.
+   */
+  protected static function booted()
+  {
+      static::creating(function (Product $product) {
+          $product->resetStockForOwnership();
+      });
+
+      static::updating(function (Product $product) {
+          if ($product->ownProductChanged()) {
+              $product->resetStockForOwnership();
+          }
+      });
+  }
+
+  public function resetStockForOwnership(): void
+  {
+      // Sin own_product la base usa el default de la columna (1, propio).
+      $own = $this->own_product === null ? true : self::isOwn($this->own_product);
+      $this->stock = $own ? 0 : self::UNLIMITED_STOCK;
+  }
+
+  /**
+   * Por valor, no por isDirty(): el ABM manda own_product como true/"1" y el
+   * original viene de la base como 1; Eloquent lo marca dirty sin que cambie.
+   */
+  private function ownProductChanged(): bool
+  {
+      return self::isOwn($this->own_product) !== self::isOwn($this->getOriginal('own_product'));
+  }
+
+  /**
+   * @param mixed $ownProduct true/false, 1/0, "1"/"0" (lo que acepta la regla boolean)
+   */
+  private static function isOwn($ownProduct): bool
+  {
+      return (bool) (int) $ownProduct;
+  }
+
+  /**
+   * Mueve products.stock en $delta unidades (positivo suma, negativo resta) con
+   * un UPDATE atómico (`stock = stock + ?` en SQL, sin leer antes), así dos
+   * movimientos concurrentes no se pisan. Llamarlo dentro de la misma
+   * transacción que la escritura que lo origina.
+   *
+   * - Productos de terceros: no se mueve (stock infinito, queda en -1).
+   * - Incluye productos borrados (soft delete), como hacían los triggers.
+   * - No toca updated_at (los triggers tampoco).
+   * - products.stock es INT y las cantidades de pedido son DECIMAL(8,2): la base
+   *   redondea cada movimiento igual que lo hacía el trigger.
+   *
+   * @param int|string $productId
+   * @param int|float|string $delta tal como viene de la base (p. ej. "1.50")
+   */
+  public static function moveStock($productId, $delta): void
+  {
+      if (! is_numeric($delta) || (float) $delta == 0.0) {
+          return;
+      }
+
+      $query = DB::table('products')->where('id', $productId)->where('own_product', 1);
+
+      if ((float) $delta > 0) {
+          $query->increment('stock', $delta);
+      } else {
+          $query->decrement('stock', ltrim((string) $delta, '-'));
+      }
+  }
+
   public function getRecordTitle()
   {
       return $this->name;

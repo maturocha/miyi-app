@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Carbon\Carbon;
+use Illuminate\Support\Facades\DB;
 
 class Order_details extends Model
 {
@@ -33,6 +34,83 @@ class Order_details extends Model
       static::saving(function (Order_details $detail) {
           $detail->snapshotCost();
       });
+
+      // Stock (antes triggers tr_update_stock_af_order y
+      // tr_update_stock_af_delete_order; ver Product::moveStock). Los
+      // llamadores escriben dentro de una transacción (OrdersDetailsController,
+      // OrdersController::destroy), así la línea y el stock van juntos.
+      static::created(function (Order_details $detail) {
+          $detail->takeStock();
+      });
+      static::updating(function (Order_details $detail) {
+          $detail->stockBeforeWrite = $detail->lockedStoredLine();
+      });
+      static::updated(function (Order_details $detail) {
+          $detail->moveStockForEdit();
+      });
+      static::deleting(function (Order_details $detail) {
+          $detail->stockBeforeWrite = $detail->lockedStoredLine();
+      });
+      static::deleted(function (Order_details $detail) {
+          $detail->returnStock();
+      });
+  }
+
+  /**
+   * Línea guardada (id_product, quantity) leída con lock justo antes de editar
+   * o borrar: es el OLD real del trigger, aunque el modelo se haya cargado antes
+   * de que otro request cambiara la línea.
+   *
+   * @var object|null
+   */
+  private $stockBeforeWrite = null;
+
+  /** Alta de línea: el pedido se lleva la cantidad (stock -= quantity). */
+  public function takeStock(): void
+  {
+      Product::moveStock($this->id_product, -1 * $this->quantity);
+  }
+
+  /** Borrado de línea: vuelve la cantidad que tenía guardada (stock += quantity). */
+  public function returnStock(): void
+  {
+      $old = $this->stockBeforeWrite;
+      $this->stockBeforeWrite = null;
+      if ($old) {
+          Product::moveStock($old->id_product, $old->quantity);
+      }
+  }
+
+  /**
+   * Edición de línea (antes no había trigger y el stock quedaba mal): si cambia
+   * la cantidad o el producto, es como borrar la línea vieja y cargar la nueva.
+   */
+  public function moveStockForEdit(): void
+  {
+      $old = $this->stockBeforeWrite;
+      $this->stockBeforeWrite = null;
+      if (! $old) {
+          return;
+      }
+
+      $sameProduct = (int) $old->id_product === (int) $this->id_product;
+      if ($sameProduct && abs((float) $old->quantity - (float) $this->quantity) < 0.001) {
+          return;
+      }
+
+      Product::moveStock($old->id_product, $old->quantity);
+      Product::moveStock($this->id_product, -1 * $this->quantity);
+  }
+
+  /**
+   * @return object|null
+   */
+  private function lockedStoredLine()
+  {
+      return DB::table($this->getTable())
+          ->where('id', $this->getKey())
+          ->lockForUpdate()
+          ->first(['id_product', 'quantity']);
   }
 
   /**

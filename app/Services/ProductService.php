@@ -62,7 +62,7 @@ class ProductService
      * Ingreso de stock que mueve el precio base: el costo de la línea pasa a ser
      * el costo base y se recalculan los precios de venta con los porcentajes
      * actuales del producto. Con costo <= 0 no hace nada (como el trigger).
-     * No toca products.stock (lo suma el trigger tr_update_stock).
+     * No toca products.stock (lo suma Stock_details al crear la línea).
      *
      * @return bool si actualizó el producto
      */
