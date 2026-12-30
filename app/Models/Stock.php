@@ -14,6 +14,25 @@ class Stock extends Model
       'date', 'id_user', 'type', 'notes'
   ];
 
+  /**
+   * Borrar un movimiento borra sus líneas una por una con Eloquent, así cada
+   * una revierte su stock (Stock_details::booted). La relación se llama lines()
+   * porque el listado y el detalle ya usan `details` como atributo. La FK
+   * stock_details.id_stock es RESTRICT (2026_12_24_100001): un borrado de la
+   * cabecera sin pasar por acá falla en vez de dejar el stock corrido.
+   */
+  protected static function booted()
+  {
+      static::deleting(function (Stock $stock) {
+          $stock->lines()->orderBy('id')->get()->each->delete();
+      });
+  }
+
+  public function lines()
+  {
+      return $this->hasMany(Stock_details::class, 'id_stock');
+  }
+
   public function getRecordTitle()
   {
       return 'Carga de stock del ' . Carbon::parse($this->date)->format('d/m/Y') ;

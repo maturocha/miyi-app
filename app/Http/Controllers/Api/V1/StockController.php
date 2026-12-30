@@ -64,10 +64,10 @@ class StockController extends Controller
     }
 
     /**
-     * Editar/borrar movimientos no está soportado: no está definido si revierte
-     * `products.stock` (lo mantiene un trigger de DB no versionado). Para
-     * corregir un movimiento se carga uno inverso. Antes estos métodos usaban
-     * `Order` sin importar y daban 500 siempre.
+     * Editar/borrar movimientos no está soportado por la API: para corregir un
+     * movimiento se carga uno inverso, así queda el historial. (Si algún camino
+     * Eloquent borra o edita una línea, Stock_details revierte su stock.) Antes
+     * estos métodos usaban `Order` sin importar y daban 500 siempre.
      */
     public function update(Request $request, $id) : JsonResponse
     {

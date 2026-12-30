@@ -39,7 +39,7 @@ Todas son `required` también en `PUT`: una edición parcial falla con 422. No h
 | `type_product` | `required\|string\|in:u,w` | |
 | `file` | **sin regla** | Cualquier archivo, extensión tomada del cliente. |
 
-`stock` está en `$fillable` pero no en las reglas: no se puede setear por este endpoint (queda en el default de la columna al crear). ⚠️ A confirmar el default de `products.stock`.
+`stock` está en `$fillable` pero no en las reglas: no se puede setear por este endpoint. Al crear arranca en 0 (propio) o -1 (terceros, stock infinito), y se resetea igual si cambia `own_product` (`Product::booted`, ver [stock.md](stock.md)).
 
 ## Baja
 
