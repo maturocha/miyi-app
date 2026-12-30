@@ -5,7 +5,9 @@ namespace Tests\Feature;
 use App\Models\Customer;
 use App\Models\Enums\OrderStatus;
 use App\Models\User;
+use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Tests\Concerns\BuildsLedgerSchema;
 use Tests\TestCase;
 
@@ -22,6 +24,13 @@ class RafflesApiTest extends TestCase
         parent::setUp();
         $this->buildLedgerSchema();
         $this->runMigration('2026_02_07_100002_add_status_to_orders_table.php', 'AddStatusToOrdersTable');
+        Schema::create('neighborhoods', function (Blueprint $table) {
+            $table->increments('id');
+            $table->string('name');
+            $table->unsignedInteger('id_zone')->nullable();
+            $table->timestamps();
+            $table->softDeletes();
+        });
 
         $this->actingAs(User::findOrFail($this->createUser(1)), 'api');
     }
@@ -101,7 +110,8 @@ class RafflesApiTest extends TestCase
 
     public function test_no_duplicates_excludes_soft_deleted_and_returns_contract_fields(): void
     {
-        $juan = $this->customer('Juan Pérez', ['cellphone' => '351-555', 'address' => 'San Martín 100']);
+        $barrio = (int) DB::table('neighborhoods')->insertGetId(['name' => 'Alberdi', 'deleted_at' => now()]);
+        $juan = $this->customer('Juan Pérez', ['cellphone' => '0351 15-555-1234', 'address' => 'San Martín 100', 'id_neighborhood' => $barrio]);
         $deleted = $this->customer('Borrado Cliente', ['deleted_at' => now()]);
 
         $this->order($juan, '2026-11-01');
@@ -109,6 +119,8 @@ class RafflesApiTest extends TestCase
         $this->order($juan, '2026-12-05');
         $this->order($juan, '2026-10-05');
         $this->order($deleted, '2026-11-05');
+        $sinBarrio = $this->customer('Kiosco', ['cellphone' => '000']);
+        $this->order($sinBarrio, '2026-10-05');
 
         $res = $this->participants()->assertOk();
 
@@ -117,12 +129,57 @@ class RafflesApiTest extends TestCase
                 'id' => $juan,
                 'name' => 'Juan Pérez',
                 'display_name' => 'Juan P.',
-                'phone' => '351-555',
+                'first_name' => 'Juan',
+                'phone' => '0351 15-555-1234',
+                'whatsapp_phone' => '5493515551234',
                 'address' => 'San Martín 100',
+                'zone' => 'Alberdi',
                 'orders_count' => 3,
             ]],
             'total' => 1,
         ]);
+    }
+
+    public function test_customer_without_neighborhood_or_valid_cellphone_gets_nulls(): void
+    {
+        $this->order($this->customer('Kiosco', ['cellphone' => '000', 'id_neighborhood' => 999]), '2026-11-05');
+
+        $row = $this->participants()->json('data.0');
+
+        $this->assertSame('Kiosco', $row['first_name']);
+        $this->assertNull($row['zone']);
+        $this->assertNull($row['whatsapp_phone']);
+        $this->assertSame('000', $row['phone']);
+    }
+
+    /**
+     * @dataProvider argentinePhones
+     */
+    public function test_normalizes_argentine_mobile_for_whatsapp(?string $raw, ?string $expected): void
+    {
+        $this->assertSame($expected, Customer::normalizeArgentineMobile($raw));
+    }
+
+    public function argentinePhones(): array
+    {
+        return [
+            'córdoba con 0 y 15' => ['0351 15-555-1234', '5493515551234'],
+            'córdoba sin 0 ni 15' => ['351 5551234', '5493515551234'],
+            'córdoba con 15 sin 0' => ['351 15 5551234', '5493515551234'],
+            'caba con 011 15' => ['(011) 15-2345-6789', '5491123456789'],
+            'caba sin prefijos' => ['11 2345 6789', '5491123456789'],
+            'internacional con +54 9' => ['+54 9 11 2345-6789', '5491123456789'],
+            'internacional sin 9' => ['+54 11 2345-6789', '5491123456789'],
+            'internacional 0054 9' => ['0054 9 351 555 1234', '5493515551234'],
+            'ya normalizado' => ['5493515551234', '5493515551234'],
+            'característica de 4 con 15' => ['02966 15 123456', '5492966123456'],
+            'solo 15 sin característica' => ['15 5555-1234', null],
+            'local sin característica' => ['4555-1234', null],
+            'placeholder' => ['000', null],
+            'vacío' => ['', null],
+            'null' => [null, null],
+            'demasiados dígitos' => ['351 555 1234 / 351 666 7890', null],
+        ];
     }
 
     public function test_orders_alphabetically_by_name(): void
@@ -163,7 +220,7 @@ class RafflesApiTest extends TestCase
                 ->assertOk()
                 ->assertJsonStructure([
                     'participants_total',
-                    'winners' => [['id', 'name', 'display_name', 'phone', 'address', 'orders_count']],
+                    'winners' => [['id', 'name', 'display_name', 'first_name', 'phone', 'whatsapp_phone', 'address', 'zone', 'orders_count']],
                     'drawn_at',
                 ]);
 

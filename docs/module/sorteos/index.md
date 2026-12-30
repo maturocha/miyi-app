@@ -8,10 +8,10 @@ Sorteo entre clientes que compraron en ciertos meses: listado de participantes y
 
 | Archivo | Qué hace |
 |---|---|
-| `app/Models/Customer.php` | Scope `withOrdersInMonths`, `raffleParticipants()`, `drawRaffleWinners()`, accessor `display_name`, `toRaffleParticipant()` |
+| `app/Models/Customer.php` | Scope `withOrdersInMonths`, `raffleParticipants()`, `drawRaffleWinners()`, accessors `display_name`, `first_name`, `whatsapp_phone`, `normalizeArgentineMobile()`, `toRaffleParticipant()` |
 | `app/Http/Controllers/Api/V1/RafflesController.php` | Validación y respuesta de los dos endpoints |
 | `routes/api.php` | Rutas, dentro de `auth:api` como el resto de la API admin |
-| `tests/Feature/RafflesApiTest.php` | Filtro por meses/año, cancelados, duplicados, soft-deleted, ganadores distintos, 422 |
+| `tests/Feature/RafflesApiTest.php` | Filtro por meses/año, cancelados, duplicados, soft-deleted, ganadores distintos, 422, normalización de celular |
 
 Sin tablas ni migraciones nuevas.
 
@@ -42,11 +42,24 @@ Ejemplo, meses `[11, 12]` de 2026: un pedido del 2026-11-01 entra, uno del 2026-
 Participante:
 
 ```json
-{ "id": 12, "name": "Juan Pérez", "display_name": "Juan P.", "phone": "...", "address": "...", "orders_count": 3 }
+{
+  "id": 12,
+  "name": "Juan Pérez",
+  "display_name": "Juan P.",
+  "first_name": "Juan",
+  "phone": "0351 15-555-1234",
+  "whatsapp_phone": "5493515551234",
+  "address": "San Martín 100",
+  "zone": "Alberdi",
+  "orders_count": 3
+}
 ```
 
 - `display_name`: primera palabra de `name` + inicial (mayúscula) de la **última** palabra + punto. `"María Laura García"` → `"María G."`; un nombre de una sola palabra queda igual.
+- `first_name`: primera palabra de `name` (para el mensaje al ganador).
 - `phone`: `customers.cellphone`, o `telephone` si el celular está vacío.
+- `zone`: **barrio** del cliente, `neighborhoods.name` vía `customers.id_neighborhood` (el mismo que sale en la factura, `resources/views/templates/factura.blade.php`). Se muestra aunque el barrio esté soft-deleted, como en la factura. `null` si el cliente no tiene barrio. Ojo: no es `zones.name` (la zona de reparto), aunque la key se llame `zone`.
+- `whatsapp_phone`: ver abajo.
 - `drawn_at`: ISO 8601 en hora de Argentina (`America/Argentina/Buenos_Aires`), ej. `2026-12-30T15:00:00-03:00`.
 
 ## Validaciones (422)
@@ -57,6 +70,29 @@ Participante:
 | `months` | Requerido, array no vacío; cada mes entero 1..12, sin repetidos |
 | `winners` (solo `run`) | Requerido, entero ≥ 1 |
 | `winners` vs participantes | Sin participantes: `"No hay participantes para los meses elegidos."`. Más ganadores que participantes: `"Hay N participante(s): no se pueden sortear M ganadores."` |
+
+## WhatsApp (`whatsapp_phone`)
+
+`customers` no tiene campo ni flag de WhatsApp: se usa `customers.cellphone` (no `telephone`) y se asume que ese celular tiene WhatsApp. `Customer::normalizeArgentineMobile()` lo lleva al formato de `wa.me`: `549` + característica + número (10 dígitos nacionales), solo dígitos.
+
+| Paso | Regla |
+|---|---|
+| 1 | Se quedan solo los dígitos |
+| 2 | Se saca `00` inicial y, si quedan 12+ dígitos, `54` (y el `9` de celular que le sigue) |
+| 3 | Se saca el `0` de larga distancia |
+| 4 | Si quedan 12 dígitos, se saca el `15` que sigue a la característica (de 2, 3 o 4 dígitos) |
+| 5 | Tiene que quedar en 10 dígitos, sin empezar con 0, y si empieza con 1 que sea 11. Si no, `null` |
+
+| Entrada | Salida |
+|---|---|
+| `0351 15-555-1234` | `5493515551234` |
+| `(011) 15-2345-6789` | `5491123456789` |
+| `+54 9 11 2345-6789` | `5491123456789` |
+| `02966 15 123456` | `5492966123456` |
+| `15 5555-1234` (sin característica) | `null` |
+| `000`, vacío | `null` |
+
+Límite: con solo los dígitos no se puede distinguir un fijo de un celular de 10 dígitos; si en `cellphone` cargaron un fijo con característica, sale como si fuera celular.
 
 ## Sorteo
 
