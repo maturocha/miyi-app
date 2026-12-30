@@ -139,6 +139,10 @@ Route::namespace('Api')->name('api.')->group(function () {
                 Route::post('deliveries/{delivery}/finish', 'DeliveriesController@finish');
                 Route::post('deliveries/{delivery}/close', 'DeliveriesController@close');
 
+                // Sorteos v1 (docs/module/sorteos/index.md): no persiste nada.
+                Route::get('raffles/participants', 'RafflesController@participants');
+                Route::post('raffles/run', 'RafflesController@run');
+
                 // Módulo de gastos v1 (docs/module/gastos/index.md)
                 Route::get('expense-categories', 'ExpensesController@categories');
                 Route::get('expenses', 'ExpensesController@index');
